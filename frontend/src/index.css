@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-vert: #0b5d4b;
+  --color-vert-fonce: #084a3c;
+  --color-or: #f2b134;
+  --color-creme: #faf8f2;
+  --color-encre: #12302a;
+  --color-gris: #3f504a;
+  --color-ligne: #e6e1d7;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-creme text-encre font-sans antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Focus visible partout (WCAG) */
+:focus-visible {
+  outline: 3px solid var(--color-or);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

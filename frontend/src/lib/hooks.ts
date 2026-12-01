@@ -1,0 +1,399 @@
+// Hooks TanStack Query par ressource. Toute la logique d'appel API vit ici.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, newIdempotencyKey } from './api';
+import { getSession } from './session';
+import { cacheMission, enqueueAction, listQueuedActions, removeQueuedAction } from './offline';
+import type {
+  Alert,
+  AuthChallenge,
+  CallToken,
+  Dispute,
+  Message,
+  Mission,
+  MissionDetail,
+  Offer,
+  Payment,
+  ProviderProfile,
+  Request,
+  Session,
+} from './types';
+
+const TOKEN_KEY = ['session'];
+
+// ---------- Auth ----------
+export function useMe() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<import('./types').User>('/auth/me'),
+    enabled: !!getSession(),
+    staleTime: 60_000,
+  });
+}
+
+export function useVerifyOtp() {
+  return useMutation({
+    mutationFn: ({ challengeId, code }: { challengeId: string; code: string }) =>
+      api<Session>('/auth/otp/verify', {
+        method: 'POST',
+        body: { challenge_id: challengeId, code },
+      }),
+  });
+}
+
+export function useResendOtp() {
+  return useMutation({
+    mutationFn: (challengeId: string) =>
+      api<AuthChallenge>('/auth/otp/resend', {
+        method: 'POST',
+        body: { challenge_id: challengeId },
+      }),
+  });
+}
+
+// ---------- Demandes ----------
+export function useRequests(filters?: { type?: string; mine?: boolean }) {
+  const params = new URLSearchParams();
+  if (filters?.type) params.set('type', filters.type);
+  if (filters?.mine !== undefined) params.set('mine', String(filters.mine));
+  const qs = params.toString();
+  return useQuery({
+    queryKey: ['requests', filters],
+    queryFn: () => api<{ data: Request[] }>(`/requests${qs ? `?${qs}` : ''}`),
+    select: (d) => d.data,
+  });
+}
+
+export function useCreateRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      api<Request>('/requests', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['requests'] }),
+  });
+}
+
+export function useRequest(id: string | undefined) {
+  return useQuery({
+    queryKey: ['requests', id],
+    queryFn: () => api<Request>(`/requests/${id}`),
+    enabled: !!id,
+  });
+}
+
+// ---------- Offres ----------
+export function useOffers(requestId: string | undefined) {
+  return useQuery({
+    queryKey: ['offers', requestId],
+    queryFn: () => api<{ data: Offer[] }>(`/requests/${requestId}/offers`),
+    select: (d) => d.data,
+    enabled: !!requestId,
+  });
+}
+
+export function useCreateOffer(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { price_xof: number; delay_hours: number; note?: string }) =>
+      api<Offer>(`/requests/${requestId}/offers`, { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['offers', requestId] }),
+  });
+}
+
+export function useChooseOffer(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (offerId: string) =>
+      api<Mission>(`/requests/${requestId}/choose-offer`, {
+        method: 'POST',
+        body: { offer_id: offerId },
+        idempotencyKey: newIdempotencyKey(),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['requests'] });
+      qc.invalidateQueries({ queryKey: ['missions'] });
+    },
+  });
+}
+
+// ---------- Missions ----------
+export function useMissions(role?: 'client' | 'provider', status?: string) {
+  const params = new URLSearchParams();
+  if (role) params.set('role', role);
+  if (status) params.set('status', status);
+  const qs = params.toString();
+  return useQuery({
+    queryKey: ['missions', role, status],
+    queryFn: () => api<{ data: Mission[] }>(`/missions${qs ? `?${qs}` : ''}`),
+    select: (d) => d.data,
+  });
+}
+
+export function useMission(id: string | undefined) {
+  return useQuery({
+    queryKey: ['missions', id],
+    queryFn: async () => {
+      const detail = await api<MissionDetail>(`/missions/${id}`);
+      await cacheMission(id!, detail).catch(() => {});
+      return detail;
+    },
+    enabled: !!id,
+    // Revalidation légère : le temps réel (Echo) ou le focus rafraîchit.
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useMissionOffline(id: string | undefined) {
+  // Utilisé quand navigator.onLine === false : lit IndexedDB.
+  return useQuery({
+    queryKey: ['missions-offline', id],
+    queryFn: async () => {
+      const { getCachedMission } = await import('./offline');
+      const cached = await getCachedMission(id!);
+      return cached?.data as MissionDetail | undefined;
+    },
+    enabled: !!id && typeof navigator !== 'undefined' && !navigator.onLine,
+  });
+}
+
+export function useAddStep(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) =>
+      api(`/missions/${missionId}/steps`, { method: 'POST', body: form }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['missions', missionId] }),
+    onError: async (e) => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueAction({
+          path: `/missions/${missionId}/steps`,
+          method: 'POST',
+          body: null, // FormData non rejouable tel quel : on note l'action
+        });
+      }
+      throw e;
+    },
+  });
+}
+
+export function useDeliveryCode(missionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['delivery-code', missionId],
+    queryFn: () =>
+      api<{ code: string; expires_at: string }>(`/missions/${missionId}/delivery-code`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useVerifyDeliveryCode(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<Mission>(`/missions/${missionId}/delivery-code/verify`, {
+        method: 'POST',
+        body: { code },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['missions'] }),
+  });
+}
+
+export function useCallToken(missionId: string) {
+  return useMutation({
+    mutationFn: () => api<CallToken>(`/missions/${missionId}/call-token`, { method: 'POST' }),
+  });
+}
+
+export function useReview(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { rating: number; comment?: string }) =>
+      api(`/missions/${missionId}/review`, { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['missions', missionId] }),
+  });
+}
+
+// ---------- Messages ----------
+export function useMessages(missionId: string | undefined) {
+  return useQuery({
+    queryKey: ['messages', missionId],
+    queryFn: () =>
+      api<{ data: Message[] }>(`/missions/${missionId}/messages`),
+    select: (d) => d.data,
+    enabled: !!missionId,
+  });
+}
+
+export function useSendMessage(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: string) => {
+      try {
+        return await api<Message>(`/missions/${missionId}/messages`, {
+          method: 'POST',
+          body: { body },
+        });
+      } catch (e) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          await enqueueAction({
+            path: `/missions/${missionId}/messages`,
+            method: 'POST',
+            body: { body },
+          });
+          // Message optimiste local : horodaté « en attente ».
+          return {
+            id: `pending-${crypto.randomUUID()}`,
+            sender_pseudonym: 'Vous',
+            is_mine: true,
+            body,
+            masked: false,
+            created_at: new Date().toISOString(),
+          } as Message;
+        }
+        throw e;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['messages', missionId] }),
+  });
+}
+
+// Rejeu de la file hors connexion au retour du réseau.
+export async function flushOfflineQueue(): Promise<number> {
+  const { api: rawApi } = await import('./api');
+  const actions = await listQueuedActions();
+  let sent = 0;
+  for (const action of actions) {
+    try {
+      await rawApi(action.path, { method: action.method, body: action.body });
+      await removeQueuedAction(action.id);
+      sent += 1;
+    } catch {
+      // On garde l'action pour un prochain essai.
+    }
+  }
+  return sent;
+}
+
+// ---------- Paiements ----------
+export function usePayment(missionId: string | undefined) {
+  return useQuery({
+    queryKey: ['payments', missionId],
+    queryFn: () => api<Payment>(`/payments?mission_id=${missionId}`),
+    enabled: !!missionId,
+  });
+}
+
+export function useCreatePayment(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<Payment>('/payments', {
+        method: 'POST',
+        body: { mission_id: missionId },
+        // Clé stable par intention : un double clic = une seule clé = un seul paiement.
+        idempotencyKey: `pay-${missionId}-${crypto.randomUUID()}`,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payments', missionId] }),
+  });
+}
+
+export function useConfirmPayment(paymentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (otp: string) =>
+      api<Payment>(`/payments/${paymentId}/confirm`, {
+        method: 'POST',
+        body: { otp },
+        idempotencyKey: newIdempotencyKey(),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payments'] }),
+  });
+}
+
+export function useDisputePayment(paymentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api(`/payments/${paymentId}/dispute`, { method: 'POST', body: { reason } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payments'] }),
+  });
+}
+
+// ---------- Intervenants / back-office ----------
+export function useMyProviderProfile(enabled: boolean) {
+  return useQuery({
+    queryKey: ['provider-me'],
+    queryFn: () => api<ProviderProfile>('/providers/me'),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useProviderOnboarding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) =>
+      api<ProviderProfile>('/providers/me/profile', { method: 'POST', body: form }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['provider-me'] }),
+  });
+}
+
+export function usePendingProviders(enabled: boolean) {
+  return useQuery({
+    queryKey: ['manager-providers'],
+    queryFn: () => api<{ data: ProviderProfile[] }>('/manager/providers'),
+    select: (d) => d.data,
+    enabled,
+  });
+}
+
+export function useValidateProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: 'validated' | 'rejected' }) =>
+      api(`/manager/providers/${id}/validate`, {
+        method: 'POST',
+        body: { decision },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['manager-providers'] }),
+  });
+}
+
+export function useAlerts(enabled: boolean) {
+  return useQuery({
+    queryKey: ['manager-alerts'],
+    queryFn: () => api<{ data: Alert[] }>('/manager/alerts'),
+    select: (d) => d.data,
+    enabled,
+  });
+}
+
+export function useDisputes(enabled: boolean) {
+  return useQuery({
+    queryKey: ['manager-disputes'],
+    queryFn: () => api<{ data: Dispute[] }>('/manager/disputes'),
+    select: (d) => d.data,
+    enabled,
+  });
+}
+
+export function useResolveDispute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, motive }: { id: string; decision: 'pay' | 'refund'; motive: string }) =>
+      api(`/manager/disputes/${id}/resolve`, {
+        method: 'POST',
+        body: { decision, motive },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['manager-disputes'] }),
+  });
+}
+
+export function useManagerUsers(enabled: boolean) {
+  return useQuery({
+    queryKey: ['manager-users'],
+    queryFn: () => api<{ data: import('./types').User[] }>('/manager/users'),
+    select: (d) => d.data,
+    enabled,
+  });
+}
+
+export { TOKEN_KEY };

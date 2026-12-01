@@ -1,0 +1,984 @@
+openapi: 3.1.0
+info:
+  title: Relais Diaspora API
+  version: 1.0.0
+  description: >
+    Contrat d'API de Relais Diaspora. Paiement simulé, aucune donnée réelle.
+    Les montants sont des entiers en FCFA (XOF). Les identifiants exposés sont
+    des UUID. Aucun endpoint ne renvoie jamais l'e-mail ou le téléphone d'un
+    tiers : seul le pseudonyme est exposé.
+servers:
+  - url: /api/v1
+    description: API (via WAF nginx)
+
+tags:
+  - name: auth
+  - name: requests
+  - name: offers
+  - name: missions
+  - name: messages
+  - name: payments
+  - name: providers
+  - name: backoffice
+  - name: push
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Inscription (client ou intervenant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Compte créé, OTP de vérification envoyé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthChallenge' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Connexion — déclenche un OTP simulé
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Défi OTP à compléter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthChallenge' }
+        '401': { description: Identifiants invalides }
+        '429': { description: Trop de tentatives }
+  /auth/otp/verify:
+    post:
+      tags: [auth]
+      summary: Vérification OTP (6 chiffres) puis émission du jeton
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
+      responses:
+        '200':
+          description: Jeton Sanctum + utilisateur courant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { description: Code invalide ou expiré }
+        '422': { description: Limite de tentatives atteinte }
+  /auth/otp/resend:
+    post:
+      tags: [auth]
+      summary: Renvoyer le code OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id]
+              properties: { challenge_id: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Nouveau code envoyé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthChallenge' }
+        '429': { description: Trop de renvois }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Déconnexion (révocation du jeton)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Déconnecté }
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Utilisateur courant (sans email ni téléphone)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Non authentifié }
+
+  /requests:
+    get:
+      tags: [requests]
+      summary: Liste des demandes (filtre par type/statut selon le rôle)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/RequestType' } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: mine, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Request' }
+        '401': { description: Non authentifié }
+    post:
+      tags: [requests]
+      summary: Publier une demande (course, service, maison, construction)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '403': { description: Rôle non autorisé }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /requests/{id}:
+    get:
+      tags: [requests]
+      summary: Détail d'une demande (adresse jamais incluse)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '404': { description: Introuvable }
+  /requests/{id}/choose-offer:
+    post:
+      tags: [offers]
+      summary: Choisir une offre → mission « attribuée »
+      description: >
+        Pour une maison, l'adresse n'est révélée qu'à partir de cette réponse.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offer_id]
+              properties: { offer_id: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mission' }
+        '409': { description: Offre déjà pourvue ou demande clôturée }
+
+  /requests/{id}/offers:
+    get:
+      tags: [offers]
+      summary: Offres reçues sur une demande
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Offer' }
+    post:
+      tags: [offers]
+      summary: Proposer une offre (intervenant)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfferCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Offer' }
+        '403': { description: Rôle intervenant requis }
+        '409': { description: Offre déjà existante pour ce couple }
+
+  /missions:
+    get:
+      tags: [missions]
+      summary: Mes missions (client ou intervenant)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string, enum: [client, provider] } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Mission' }
+  /missions/{id}:
+    get:
+      tags: [missions]
+      summary: Détail d'une mission (frise, preuves, adresse si révélée)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MissionDetail' }
+        '403': { description: Pas participant de la mission }
+        '404': { description: Introuvable }
+  /missions/{id}/steps:
+    post:
+      tags: [missions]
+      summary: Déclarer une étape (intervenant) avec preuve optionnelle
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/StepCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MissionStep' }
+        '403': { description: Intervenant de la mission requis }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /missions/{id}/proofs:
+    post:
+      tags: [missions]
+      summary: Déposer une preuve photo (intervenant)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Image ≤ 5 Mo, JPEG/PNG/WebP
+                note: { type: string }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proof' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /missions/{id}/delivery-code:
+    get:
+      tags: [missions]
+      summary: Code de remise à usage unique (client uniquement)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string, example: 'A1B2C3' }
+                  expires_at: { type: string, format: date-time }
+        '403': { description: Client de la mission requis }
+  /missions/{id}/delivery-code/verify:
+    post:
+      tags: [missions]
+      summary: Saisir le code de remise (intervenant) → mission « livrée »
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties: { code: { type: string, minLength: 4, maxLength: 12 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mission' }
+        '422':
+          description: Code invalide ou déjà utilisé — tentatives restantes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /missions/{id}/call-token:
+    post:
+      tags: [missions]
+      summary: Jeton LiveKit court pour l'appel audio
+      description: Identité = pseudonyme. Réservé aux participants de la mission.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '403': { description: Pas participant de la mission }
+  /missions/{id}/review:
+    post:
+      tags: [missions]
+      summary: Avis après clôture de la mission
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Avis enregistré }
+        '409': { description: Mission non clôturée ou avis déjà donné }
+
+  /missions/{id}/messages:
+    get:
+      tags: [messages]
+      summary: Historique des messages (texte nettoyé uniquement)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+        - { name: before, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Message' }
+    post:
+      tags: [messages]
+      summary: >
+        Envoyer un message. Réponse possible : message masqué
+        (`masked: true`, corps remplacé par l'avertissement).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties: { body: { type: string, minLength: 1, maxLength: 2000 } }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '403': { description: Participant requis }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /payments:
+    post:
+      tags: [payments]
+      summary: Initier un paiement de mission (séquestre simulé)
+      description: >
+        L'en-tête `Idempotency-Key` est obligatoire : un double clic ou un
+        rejeu réseau ne doit produire qu'un seul paiement.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mission_id]
+              properties: { mission_id: { type: string, format: uuid } }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '409': { description: Paiement déjà existant pour cette mission }
+    get:
+      tags: [payments]
+      summary: Paiement d'une mission
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: mission_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+  /payments/{id}/confirm:
+    post:
+      tags: [payments]
+      summary: "Confirmer par OTP (client : versement ; intervenant : réception)"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties: { otp: { type: string, pattern: '^[0-9]{6}$' } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '422': { description: OTP invalide ou transition interdite }
+  /payments/{id}/dispute:
+    post:
+      tags: [payments]
+      summary: Ouvrir un litige sur un paiement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: { reason: { type: string, minLength: 10, maxLength: 1000 } }
+      responses:
+        '201': { description: Litige ouvert }
+        '409': { description: Paiement non éligible }
+  /payments/{id}/receipt:
+    get:
+      tags: [payments]
+      summary: Reçu PDF (clôturé uniquement)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          description: Reçu
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '409': { description: Paiement non clôturé }
+
+  /providers/me/profile:
+    post:
+      tags: [providers]
+      summary: Déclarer un profil intervenant (pièce fictive)
+      description: >
+        `fictive_doc` est une pièce **fictive** (image générée), jamais un
+        document réel. Le compte reste `pending` jusqu'à validation.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ProviderProfileCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderProfile' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /providers/me:
+    get:
+      tags: [providers]
+      summary: Mon profil intervenant et son statut de validation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderProfile' }
+        '404': { description: Pas de profil intervenant }
+
+  /manager/providers:
+    get:
+      tags: [backoffice]
+      summary: Comptes intervenants en attente de validation (responsable)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProviderProfile' }
+        '403': { description: Rôle responsable requis }
+  /manager/providers/{id}/validate:
+    post:
+      tags: [backoffice]
+      summary: Valider ou rejeter un intervenant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [validated, rejected] }
+                motive: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Décision enregistrée }
+        '403': { description: Rôle responsable requis }
+  /manager/alerts:
+    get:
+      tags: [backoffice]
+      summary: Alertes de détection de contacts (responsable)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Alert' }
+        '403': { description: Rôle responsable requis }
+  /manager/disputes:
+    get:
+      tags: [backoffice]
+      summary: Litiges en attente de décision (responsable)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Dispute' }
+        '403': { description: Rôle responsable requis }
+  /manager/disputes/{id}/resolve:
+    post:
+      tags: [backoffice]
+      summary: Trancher un litige (verser ou rembourser, avec motif)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, motive]
+              properties:
+                decision: { type: string, enum: [pay, refund] }
+                motive: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        '200': { description: Litige tranché }
+        '403': { description: Rôle responsable requis }
+  /manager/users:
+    get:
+      tags: [backoffice]
+      summary: Gestion des rôles (administrateur)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+        '403': { description: Rôle administrateur requis }
+
+  /push/subscriptions:
+    post:
+      tags: [push]
+      summary: Enregistrer un abonnement Web Push
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: { type: string, format: uri }
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: { type: string }
+                    auth: { type: string }
+      responses:
+        '201': { description: Abonnement enregistré }
+        '401': { description: Non authentifié }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+
+  parameters:
+    Uuid:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 64 }
+
+  responses:
+    ValidationError:
+      description: Erreurs de validation Laravel
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationErrors' }
+
+  schemas:
+    Role:
+      type: string
+      enum: [client, provider, manager, admin]
+    RequestType:
+      type: string
+      enum: [course, service, maison, construction]
+    RequestStatus:
+      type: string
+      enum: [published, attributed, in_progress, proof_deposited, on_the_way, delivered, confirmed, cancelled, disputed]
+    MissionStatus:
+      type: string
+      enum: [attribuee, en_cours, preuve_deposee, en_route, livree, confirmee, annulee, litige]
+    PaymentState:
+      type: string
+      enum: [initie, attente_fonds, sequestre, verse, attente_confirmation, cloture, litige, echec, rembourse]
+
+    User:
+      type: object
+      required: [id, pseudonym, role, status]
+      properties:
+        id: { type: string, format: uuid }
+        pseudonym: { type: string, example: Kofi }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [pending, active, restricted] }
+        avatar_url: { type: string, nullable: true }
+        rating_avg: { type: number, nullable: true }
+        # Jamais email ni téléphone, même pour soi : la SPA les garde hors API.
+      additionalProperties: false
+
+    RegisterRequest:
+      type: object
+      required: [pseudonym, email, password, password_confirmation, consent]
+      properties:
+        pseudonym: { type: string, minLength: 3, maxLength: 40 }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+        password: { type: string, minLength: 10 }
+        password_confirmation: { type: string }
+        consent: { type: boolean, description: Acceptation des règles (contacts interdits) }
+        role_hint: { type: string, enum: [client, provider], default: client }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    OtpVerifyRequest:
+      type: object
+      required: [challenge_id, code]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+
+    AuthChallenge:
+      type: object
+      properties:
+        challenge_id: { type: string, format: uuid }
+        otp_sent_to_hint: { type: string, description: Indice masqué, ex. « a***@demo.test » }
+        expires_in: { type: integer, description: secondes }
+        attempts_left: { type: integer }
+        simulated_code: { type: string, description: 'Démo uniquement : 000000' }
+
+    Session:
+      type: object
+      properties:
+        token: { type: string, description: Jeton Sanctum (à garder en mémoire) }
+        token_type: { type: string, enum: [Bearer] }
+        user: { $ref: '#/components/schemas/User' }
+
+    Request:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/RequestType' }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        budget_cap_xof: { type: integer, nullable: true, description: Entier FCFA }
+        location: { type: string, nullable: true }
+        deadline_at: { type: string, format: date-time, nullable: true }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        details:
+          type: object
+          description: Champs propres au type (voir RequestCreate)
+        client_pseudonym: { type: string }
+        created_at: { type: string, format: date-time }
+
+    RequestCreate:
+      type: object
+      required: [type, title]
+      properties:
+        type: { $ref: '#/components/schemas/RequestType' }
+        title: { type: string, minLength: 3, maxLength: 150 }
+        description: { type: string, maxLength: 5000 }
+        budget_cap_xof: { type: integer, minimum: 0 }
+        location: { type: string, maxLength: 190 }
+        deadline_at: { type: string, format: date-time }
+        details:
+          type: object
+          description: >
+            course : { items: [{label, quantity}], receipt_required }
+            service : { category, appointment_at, report_expected }
+            maison : { period_start, period_end, tasks, report_with_photos }
+            construction : { milestones: [{label, amount_xof}], photos_dated }
+
+    Offer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        provider_pseudonym: { type: string }
+        provider_rating: { type: number, nullable: true }
+        price_xof: { type: integer }
+        delay_hours: { type: integer }
+        status: { type: string, enum: [proposed, chosen, rejected, withdrawn] }
+        created_at: { type: string, format: date-time }
+
+    StepCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [in_progress, proof_deposited, on_the_way, delivered, confirmed, cancelled]
+        note: { type: string, maxLength: 1000 }
+        file:
+          type: string
+          format: binary
+          description: Photo/justificatif optionnel ≤ 5 Mo
+
+    OfferCreate:
+      type: object
+      required: [price_xof, delay_hours]
+      properties:
+        price_xof: { type: integer, minimum: 1 }
+        delay_hours: { type: integer, minimum: 1, maximum: 720 }
+        note: { type: string, maxLength: 1000 }
+
+    Proof:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        mime: { type: string }
+        size: { type: integer }
+        taken_at: { type: string, format: date-time, description: Date EXIF d'origine }
+        note: { type: string, nullable: true }
+
+    MissionStep:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [published, attributed, in_progress, proof_deposited, on_the_way, delivered, confirmed, cancelled, disputed]
+        note: { type: string, nullable: true }
+        proof: { $ref: '#/components/schemas/Proof', nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sender_pseudonym: { type: string }
+        is_mine: { type: boolean }
+        body: { type: string, description: Texte nettoyé, ou avertissement si masqué }
+        masked: { type: boolean, description: true si le serveur a masqué le message }
+        created_at: { type: string, format: date-time }
+
+    Mission:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/MissionStatus' }
+        title: { type: string }
+        type: { $ref: '#/components/schemas/RequestType' }
+        price_xof: { type: integer, nullable: true }
+        counterparty_pseudonym: { type: string, description: L'autre participant }
+        my_role: { type: string, enum: [client, provider] }
+        address: { type: string, nullable: true, description: Révélée seulement après choix d'offre (maisons) }
+        created_at: { type: string, format: date-time }
+
+    MissionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Mission'
+        - type: object
+          properties:
+            steps:
+              type: array
+              items: { $ref: '#/components/schemas/MissionStep' }
+            proofs:
+              type: array
+              items: { $ref: '#/components/schemas/Proof' }
+            payment_state: { $ref: '#/components/schemas/PaymentState', nullable: true }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        mission_id: { type: string, format: uuid }
+        amount_xof: { type: integer }
+        state: { $ref: '#/components/schemas/PaymentState' }
+        reference: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              state: { type: string }
+              at: { type: string, format: date-time }
+
+    CallToken:
+      type: object
+      properties:
+        token: { type: string }
+        url: { type: string, description: URL du serveur LiveKit }
+        room: { type: string }
+        identity: { type: string, description: Pseudonyme du participant }
+        expires_at: { type: string, format: date-time }
+
+    ProviderProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_pseudonym: { type: string }
+        kind: { type: string, enum: [livreur, prestataire, gardien] }
+        status: { type: string, enum: [pending, validated, rejected] }
+        validated_at: { type: string, format: date-time, nullable: true }
+        rating_avg: { type: number, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    ProviderProfileCreate:
+      type: object
+      required: [kind, fictive_doc]
+      properties:
+        kind: { type: string, enum: [livreur, prestataire, gardien] }
+        city: { type: string, maxLength: 120 }
+        fictive_doc:
+          type: string
+          format: binary
+          description: Image fictive ≤ 5 Mo
+
+    Alert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_pseudonym: { type: string, description: Jamais email/téléphone }
+        mission_id: { type: string, format: uuid, nullable: true }
+        kind: { type: string, enum: [masked_message, blocked_message, repeated_detection] }
+        score: { type: integer }
+        decision: { type: string }
+        status: { type: string, enum: [open, handled] }
+        created_at: { type: string, format: date-time }
+
+    Dispute:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        payment_id: { type: string, format: uuid }
+        mission_id: { type: string, format: uuid }
+        amount_xof: { type: integer }
+        reason: { type: string }
+        opened_by_pseudonym: { type: string }
+        state: { type: string, enum: [open, resolved] }
+        decision: { type: string, nullable: true, enum: [pay, refund] }
+        motive: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+        attempts_left: { type: integer, nullable: true }
+
+    ValidationErrors:
+      type: object
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+  # Événements temps réel (Laravel Echo / Reverb, serveur privé authentifié)
+  # Canaux : private-mission.{id} (steps, payment), private-user.{id} (requests, offers)
+  # Le WebSocket sert UNIQUEMENT à recevoir : les messages sont toujours POSTés.

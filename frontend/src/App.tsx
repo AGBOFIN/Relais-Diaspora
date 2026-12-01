@@ -1,0 +1,145 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Layout, type NavItem } from './components/ui/Layout';
+import { SkeletonList } from './components/ui/Skeleton';
+import { useAuth } from './lib/auth';
+import { flushOfflineQueue } from './lib/hooks';
+import { getEcho, leaveAllChannels, realtimeEnabled } from './lib/realtime';
+import { getToken } from './lib/session';
+import type { Role } from './lib/types';
+
+// Découpage par route (lazy loading) pour la performance.
+const Landing = lazy(() => import('./pages/Landing'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const OtpVerify = lazy(() => import('./pages/OtpVerify'));
+const MissionsHome = lazy(() => import('./pages/MissionsHome'));
+const MissionDetail = lazy(() => import('./pages/MissionDetail'));
+const NewRequest = lazy(() => import('./pages/NewRequest'));
+const RequestOffers = lazy(() => import('./pages/RequestOffers'));
+const RequestsMarket = lazy(() => import('./pages/RequestsMarket'));
+const ProviderHome = lazy(() => import('./pages/ProviderHome'));
+const Backoffice = lazy(() => import('./pages/Backoffice'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Offline = lazy(() => import('./pages/Offline'));
+const UiKit = lazy(() => import('./pages/UiKit'));
+
+function PageLoader() {
+  return (
+    <div className="pt-6">
+      <SkeletonList rows={5} />
+    </div>
+  );
+}
+
+function RequireAuth({ children, roles }: { children: React.ReactNode; roles?: Role[] }) {
+  const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+  if (!isAuthenticated) {
+    return <Navigate to="/connexion" state={{ from: location }} replace />;
+  }
+  if (roles && user && !roles.includes(user.role)) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
+function RedirectByRole() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/connexion" replace />;
+  if (user.role === 'client') return <Navigate to="/missions" replace />;
+  if (user.role === 'provider') return <Navigate to="/demandes" replace />;
+  return <Navigate to="/gestion" replace />;
+}
+
+const clientNav: NavItem[] = [
+  { to: '/missions', label: 'Missions', icon: '◉', end: true },
+  { to: '/missions/nouvelle', label: 'Demande', icon: '＋', end: true },
+  { to: '/notifications', label: 'Alertes', icon: '◔' },
+  { to: '/profil', label: 'Profil', icon: '◍' },
+];
+
+const providerNav: NavItem[] = [
+  { to: '/demandes', label: 'Demandes', icon: '◎', end: true },
+  { to: '/missions', label: 'Mes missions', icon: '◉' },
+  { to: '/notifications', label: 'Alertes', icon: '◔' },
+  { to: '/profil', label: 'Profil', icon: '◍' },
+];
+
+const managerNav: NavItem[] = [
+  { to: '/gestion', label: 'Gestion', icon: '⚙', end: true },
+  { to: '/notifications', label: 'Alertes', icon: '◔' },
+  { to: '/profil', label: 'Profil', icon: '◍' },
+];
+
+function navFor(user: ReturnType<typeof useAuth>['user']): NavItem[] {
+  if (!user) return clientNav;
+  if (user.role === 'provider') return providerNav;
+  if (user.role === 'manager' || user.role === 'admin') return managerNav;
+  return clientNav;
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* Publiques */}
+        <Route path="/" element={<Landing />} />
+        <Route path="/connexion" element={<Login />} />
+        <Route path="/inscription" element={<Register />} />
+        <Route path="/verification" element={<OtpVerify />} />
+        <Route path="/hors-ligne" element={<Offline />} />
+        <Route path="/dev/ui-kit" element={<UiKit />} />
+
+        {/* Client */}
+        <Route
+          element={
+            <RequireAuth roles={['client', 'provider', 'manager', 'admin']}>
+              <Layout items={navFor(user)} />
+            </RequireAuth>
+          }
+        >
+          <Route path="/app" element={<RedirectByRole />} />
+          <Route path="/missions" element={<MissionsHome />} />
+          <Route path="/missions/nouvelle" element={<RequireAuth roles={['client']}><NewRequest /></RequireAuth>} />
+          <Route path="/missions/:id" element={<MissionDetail />} />
+          <Route path="/demandes" element={<RequireAuth roles={['provider']}><RequestsMarket /></RequireAuth>} />
+          <Route path="/demandes/:id/offres" element={<RequireAuth roles={['client', 'provider']}><RequestOffers /></RequireAuth>} />
+          <Route path="/intervenant" element={<RequireAuth roles={['provider']}><ProviderHome /></RequireAuth>} />
+          <Route path="/gestion" element={<RequireAuth roles={['manager', 'admin']}><Backoffice /></RequireAuth>} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/profil" element={<Profile />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}
+
+export default function App() {
+  // Retour réseau : rejoue la file hors connexion.
+  useEffect(() => {
+    async function onOnline() {
+      await flushOfflineQueue().catch(() => {});
+    }
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
+  // Temps réel : connexion Echo si configuré (réception uniquement).
+  useEffect(() => {
+    if (!realtimeEnabled() || !getToken()) return;
+    let disposed = false;
+    void getEcho().then((echo) => {
+      if (disposed) void echo?.disconnect();
+    });
+    return () => {
+      disposed = true;
+      void leaveAllChannels();
+    };
+  }, []);
+
+  return <AppRoutes />;
+}
