@@ -1,0 +1,64 @@
+{
+  "name": "relais-diaspora-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "test:e2e": "playwright test",
+    "api:types": "openapi-typescript ../openapi.yaml -o src/api/schema.d.ts",
+    "msw:init": "msw init public/ --save"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.90.5",
+    "idb": "8.0.3",
+    "laravel-echo": "2.0.2",
+    "livekit-client": "2.15.6",
+    "pusher-js": "8.4.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-router-dom": "7.9.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.37.0",
+    "@playwright/test": "1.55.0",
+    "@tailwindcss/vite": "4.1.14",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.0.4",
+    "eslint": "9.37.0",
+    "eslint-plugin-react-hooks": "7.0.1",
+    "eslint-plugin-react-refresh": "0.4.24",
+    "globals": "16.4.0",
+    "jsdom": "27.0.0",
+    "msw": "2.12.4",
+    "openapi-typescript": "7.10.1",
+    "prettier": "3.6.2",
+    "tailwindcss": "4.1.14",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.1",
+    "vite": "7.1.12",
+    "vite-plugin-pwa": "1.1.0",
+    "vitest": "3.2.4",
+    "workbox-window": "7.3.0"
+  },
+  "allowScripts": {
+    "msw@2.12.4": true,
+    "@tailwindcss/oxide@4.1.14": true,
+    "esbuild@0.25.12": true
+  }
+}

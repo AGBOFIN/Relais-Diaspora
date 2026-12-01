@@ -1,0 +1,485 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  useAddStep,
+  useCallToken,
+  useConfirmPayment,
+  useCreatePayment,
+  useDeliveryCode,
+  useDisputePayment,
+  useMessages,
+  useMission,
+  usePayment,
+  useReview,
+  useSendMessage,
+  useVerifyDeliveryCode,
+} from '../lib/hooks';
+import { ApiError, API_BASE } from '../lib/api';
+import { Button } from '../components/ui/Button';
+import { Card, Tag } from '../components/ui/Card';
+import { Stepper, type Step } from '../components/ui/Stepper';
+import { SkeletonList } from '../components/ui/Skeleton';
+import { ErrorState } from '../components/ui/States';
+import { Input, Select } from '../components/ui/Field';
+import { formatXof, formatDateTime } from '../lib/format';
+import { requestTypeLabel } from './MissionsHome';
+import type { MissionStatus, PaymentState } from '../lib/types';
+
+const PAYMENT_LABEL: Record<PaymentState, string> = {
+  initie: 'Initié',
+  attente_fonds: 'En attente des fonds',
+  sequestre: 'Séquestré',
+  verse: 'Versement envoyé',
+  attente_confirmation: 'Attente confirmation',
+  cloture: 'Clôturé',
+  litige: 'Litige',
+  echec: 'Échec',
+  rembourse: 'Remboursé',
+};
+
+function stepsFromMission(status: MissionStatus, steps: { kind: string; created_at: string }[]): Step[] {
+  const order: { key: string; label: string; kinds: string[] }[] = [
+    { key: 'attribuee', label: 'Attribuée', kinds: ['published', 'attributed'] },
+    { key: 'en_cours', label: 'En cours', kinds: ['in_progress'] },
+    { key: 'preuve_deposee', label: 'Preuve déposée', kinds: ['proof_deposited'] },
+    { key: 'en_route', label: 'En route', kinds: ['on_the_way'] },
+    { key: 'livree', label: 'Livrée', kinds: ['delivered'] },
+    { key: 'confirmee', label: 'Confirmée', kinds: ['confirmed'] },
+  ];
+  const currentIndex = order.findIndex((o) => o.key === status);
+  return order.map((o, i) => {
+    const matching = steps.filter((s) => o.kinds.includes(s.kind));
+    const done =
+      o.key === 'attribuee'
+        ? true
+        : currentIndex > i || matching.length > 0 || (status === 'annulee' || status === 'litige') && i <= currentIndex;
+    const at = matching[0]?.created_at;
+    return {
+      key: o.key,
+      label: o.label,
+      done: done && status !== 'annulee' && status !== 'litige' ? done : done,
+      current: i === currentIndex && status !== 'annulee' && status !== 'litige',
+      at: at ? formatDateTime(at) : undefined,
+    };
+  });
+}
+
+export default function MissionDetail() {
+  const { id } = useParams<{ id: string }>();
+  const { data: mission, isLoading, isError, refetch } = useMission(id);
+  const { data: payment } = usePayment(id);
+  const { data: messages } = useMessages(id);
+  const sendMessage = useSendMessage(id ?? '');
+  const [draft, setDraft] = useState('');
+  const [chatError, setChatError] = useState('');
+
+  const isClient = mission?.my_role === 'client';
+  const isProvider = mission?.my_role === 'provider';
+
+  // --- Actions selon rôle et état ---
+  const createPayment = useCreatePayment(id ?? '');
+  const confirmPayment = useConfirmPayment(payment?.id ?? '');
+  const disputePayment = useDisputePayment(payment?.id ?? '');
+  const verifyCode = useVerifyDeliveryCode(id ?? '');
+  const addStep = useAddStep(id ?? '');
+  const callToken = useCallToken(id ?? '');
+  const review = useReview(id ?? '');
+  const [otp, setOtp] = useState('');
+  const [deliveryCode, setDeliveryCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [rating, setRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  const steps = useMemo(
+    () => (mission ? stepsFromMission(mission.status, mission.steps) : []),
+    [mission],
+  );
+
+  const { data: delivery } = useDeliveryCode(id ?? '', !!mission && isClient && mission.status === 'en_route');
+
+  if (isLoading) return <SkeletonList rows={6} />;
+  if (isError || !mission)
+    return <ErrorState message="Mission introuvable ou accès refusé." onRetry={() => void refetch()} />;
+
+  async function sendChat() {
+    if (!draft.trim()) return;
+    setChatError('');
+    try {
+      await sendMessage.mutateAsync(draft.trim());
+      setDraft('');
+    } catch (e) {
+      setChatError(e instanceof ApiError ? e.message : 'Envoi impossible.');
+    }
+  }
+
+  function paymentButton() {
+    if (!isClient || !payment) return null;
+    if (payment.state === 'sequestre') {
+      return (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-gris">
+            Le montant est séquestré. Confirmez le versement à {mission.counterparty_pseudonym}.
+          </p>
+          <Input
+            label="Code OTP de confirmation"
+            inputMode="numeric"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+            placeholder="000000"
+          />
+          <Button
+            loading={confirmPayment.isPending}
+            disabled={otp.length !== 6}
+            onClick={() =>
+              confirmPayment.mutate(otp, { onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur') })
+            }
+          >
+            Confirmer le versement · {formatXof(payment.amount_xof)}
+          </Button>
+        </div>
+      );
+    }
+    if (payment.state === 'cloture') {
+      return <Tag tone="vert">Paiement clôturé · {formatXof(payment.amount_xof)}</Tag>;
+    }
+    if (payment.state === 'litige') {
+      return <Tag tone="rouge">Litige en cours de traitement</Tag>;
+    }
+    return <Tag tone="gris">{PAYMENT_LABEL[payment.state]}</Tag>;
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* En-tête */}
+      <div>
+        <Link to="/missions" className="text-sm font-semibold text-vert">
+          ← Retour
+        </Link>
+        <h1 className="mt-1 font-display text-xl font-bold text-encre">{mission.title}</h1>
+        <p className="text-sm text-gris">
+          {requestTypeLabel(mission.type)} · {mission.counterparty_pseudonym}
+          {mission.price_xof != null && ` · ${formatXof(mission.price_xof)}`}
+        </p>
+        {mission.address && (
+          <p className="mt-1 rounded-xl bg-or/15 px-3 py-2 text-sm font-medium text-encre">
+            📍 Adresse : {mission.address}
+          </p>
+        )}
+      </div>
+
+      {/* Frise */}
+      <Card>
+        <h2 className="mb-3 font-display font-bold text-encre">Suivi</h2>
+        <Stepper steps={steps} />
+        {mission.status === 'annulee' && <Tag tone="rouge">Mission annulée</Tag>}
+        {mission.status === 'litige' && <Tag tone="rouge">Litige en cours</Tag>}
+      </Card>
+
+      {/* Paiement */}
+      {isClient && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Paiement</h2>
+          {!payment && ['attribuee', 'en_cours', 'preuve_deposee'].includes(mission.status) && (
+            <Button
+              loading={createPayment.isPending}
+              onClick={() =>
+                createPayment.mutate(undefined, {
+                  onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+                })
+              }
+            >
+              Payer {formatXof(mission.price_xof)}
+            </Button>
+          )}
+          {payment && paymentButton()}
+          {payment && ['sequestre', 'attente_confirmation', 'litige'].includes(payment.state) && (
+            <Button
+              variant="ghost"
+              size="md"
+              className="mt-2 text-red-700"
+              onClick={() => {
+                const reason = window.prompt('Motif du litige (10 caractères min.) :');
+                if (reason) disputePayment.mutate(reason);
+              }}
+            >
+              Ouvrir un litige
+            </Button>
+          )}
+          {payment?.state === 'cloture' && (
+            <a
+              href={`${API_BASE}/payments/${payment.id}/receipt`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
+            >
+              Télécharger le reçu
+            </a>
+          )}
+        </Card>
+      )}
+
+      {/* Code de remise */}
+      {isClient && mission.status === 'en_route' && delivery && (
+        <Card className="border-or bg-or/10">
+          <h2 className="font-display font-bold text-encre">Code de remise</h2>
+          <p className="text-sm text-gris">Communiquez ce code à l'intervenant à la livraison.</p>
+          <p className="my-2 font-display text-3xl font-bold tracking-widest text-vert">
+            {delivery.code}
+          </p>
+          <p className="text-xs text-gris">Usage unique · expire {formatDateTime(delivery.expires_at)}</p>
+        </Card>
+      )}
+
+      {/* Saisie code intervenant */}
+      {isProvider && mission.status === 'en_route' && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Code de remise</h2>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCodeError('');
+              verifyCode.mutate(deliveryCode, {
+                onError: (e) =>
+                  setCodeError(
+                    e instanceof ApiError
+                      ? `${e.message} (${(e.body as { attempts_left?: number })?.attempts_left ?? '?'} essais restants)`
+                      : 'Erreur',
+                  ),
+              });
+            }}
+          >
+            <Input
+              label="Code remis par le client"
+              value={deliveryCode}
+              onChange={(e) => setDeliveryCode(e.target.value)}
+              className="flex-1"
+            />
+            <div className="flex items-end">
+              <Button type="submit" loading={verifyCode.isPending} disabled={deliveryCode.length < 4}>
+                Valider
+              </Button>
+            </div>
+          </form>
+          {codeError && (
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">{codeError}</p>
+          )}
+        </Card>
+      )}
+
+      {/* Étapes intervenant */}
+      {isProvider && !['livree', 'confirmee', 'annulee'].includes(mission.status) && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Déclarer une étape</h2>
+          <StepForm
+            loading={addStep.isPending}
+            onSubmit={(kind, note) =>
+              addStep.mutate(
+                (() => {
+                  const fd = new FormData();
+                  fd.set('kind', kind);
+                  if (note) fd.set('note', note);
+                  return fd;
+                })(),
+                { onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur') },
+              )
+            }
+          />
+          {payment?.state === 'attente_confirmation' && (
+            <div className="mt-3 border-t border-ligne pt-3">
+              <Input
+                label="Code OTP de réception du versement"
+                inputMode="numeric"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+              />
+              <Button
+                className="mt-2"
+                loading={confirmPayment.isPending}
+                disabled={otp.length !== 6}
+                onClick={() =>
+                  confirmPayment.mutate(otp, {
+                    onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+                  })
+                }
+              >
+                Confirmer la réception · {formatXof(payment.amount_xof)}
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Appel */}
+      <Card>
+        <h2 className="mb-2 font-display font-bold text-encre">Appel audio</h2>
+        <Button
+          variant="secondary"
+          loading={callToken.isPending}
+          onClick={() =>
+            callToken.mutate(undefined, {
+              onSuccess: () => alert('Appel simulé : le jeton LiveKit a été obtenu. Activez VITE_LIVEKIT_URL pour un appel réel.'),
+            })
+          }
+        >
+          📞 Appeler {mission.counterparty_pseudonym}
+        </Button>
+        <p className="mt-1 text-xs text-gris">Aucun numéro n'est visible ni nécessaire.</p>
+      </Card>
+
+      {/* Preuves */}
+      {mission.proofs.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Preuves</h2>
+          <ul className="flex flex-col gap-2">
+            {mission.proofs.map((p) => (
+              <li key={p.id} className="rounded-xl bg-creme p-3 text-sm">
+                <span aria-hidden="true">📷</span> {p.note ?? 'Preuve déposée'} ·{' '}
+                {formatDateTime(p.taken_at)} · {(p.size / 1024).toFixed(0)} Ko
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* Avis */}
+      {isClient && mission.status === 'confirmee' && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Votre avis</h2>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              review.mutate(
+                { rating, comment: reviewComment || undefined },
+                { onError: (er) => setActionError(er instanceof ApiError ? er.message : 'Erreur') },
+              );
+            }}
+          >
+            <Select
+              label="Note"
+              value={String(rating)}
+              onChange={(e) => setRating(Number(e.target.value))}
+              options={[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} ★` }))}
+            />
+            <Input
+              label="Commentaire (facultatif)"
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              maxLength={1000}
+            />
+            <Button type="submit" loading={review.isPending}>
+              Envoyer l'avis
+            </Button>
+          </form>
+        </Card>
+      )}
+
+      {/* Chat */}
+      <Card>
+        <h2 className="mb-1 font-display font-bold text-encre">Discussion</h2>
+        <p className="mb-3 rounded-xl bg-or/15 px-3 py-2 text-xs text-encre">
+          ⚠️ Les coordonnées (téléphone, e-mail, réseaux) sont interdites sur la plateforme. Les
+          messages concernés sont bloqués automatiquement.
+        </p>
+        <ul
+          aria-live="polite"
+          aria-label="Messages"
+          className="mb-3 flex max-h-72 flex-col gap-2 overflow-y-auto"
+        >
+          {messages?.map((msg) => (
+            <li
+              key={msg.id}
+              className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                msg.is_mine ? 'self-end bg-vert text-white' : 'self-start bg-creme text-encre'
+              }`}
+            >
+              <span className="mr-1 text-[10px] font-semibold uppercase opacity-70">
+                {msg.sender_pseudonym}
+              </span>
+              {msg.masked && <span aria-label="message masqué">🛡️ </span>}
+              {msg.body}
+            </li>
+          ))}
+          {messages?.length === 0 && (
+            <li className="text-sm text-gris">Aucun message. Commencez la conversation.</li>
+          )}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendChat();
+          }}
+        >
+          <Input
+            label="Votre message"
+            hideLabel
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Écrire un message…"
+            maxLength={2000}
+            className="flex-1"
+          />
+          <Button type="submit" loading={sendMessage.isPending} disabled={!draft.trim()}>
+            Envoyer
+          </Button>
+        </form>
+        {chatError && (
+          <p role="alert" className="mt-2 text-sm font-medium text-red-700">{chatError}</p>
+        )}
+      </Card>
+
+      {actionError && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          {actionError}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StepForm({
+  onSubmit,
+  loading,
+}: {
+  onSubmit: (kind: string, note: string) => void;
+  loading: boolean;
+}) {
+  const [kind, setKind] = useState('in_progress');
+  const [note, setNote] = useState('');
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(kind, note);
+        setNote('');
+      }}
+    >
+      <Select
+        label="Étape"
+        value={kind}
+        onChange={(e) => setKind(e.target.value)}
+        options={[
+          { value: 'in_progress', label: 'En cours' },
+          { value: 'proof_deposited', label: 'Preuve déposée' },
+          { value: 'on_the_way', label: 'En route' },
+          { value: 'delivered', label: 'Livrée' },
+          { value: 'confirmed', label: 'Confirmée' },
+        ]}
+      />
+      <Input label="Note (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ligne bg-creme px-4 text-sm text-gris">
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" />
+        📎 Joindre une photo / reçu (JPEG, PNG, WebP — max 5 Mo)
+      </label>
+      <Button type="submit" loading={loading}>
+        Déclarer l'étape
+      </Button>
+    </form>
+  );
+}

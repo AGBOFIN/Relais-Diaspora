@@ -1,0 +1,104 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { api } from './api';
+import { getSession, getUser, setSession, subscribeSession } from './session';
+import type { AuthChallenge, Session, User } from './types';
+
+interface AuthContextValue {
+  user: User | null;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<AuthChallenge>;
+  register: (input: RegisterInput) => Promise<AuthChallenge>;
+  verifyOtp: (challengeId: string, code: string) => Promise<Session>;
+  resendOtp: (challengeId: string) => Promise<AuthChallenge>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+}
+
+export interface RegisterInput {
+  pseudonym: string;
+  email: string;
+  phone?: string;
+  password: string;
+  password_confirmation: string;
+  consent: boolean;
+  role_hint?: 'client' | 'provider';
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [, force] = useState(0);
+  useEffect(() => subscribeSession(() => force((n) => n + 1)), []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    return api<AuthChallenge>('/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+  }, []);
+
+  const register = useCallback(async (input: RegisterInput) => {
+    return api<AuthChallenge>('/auth/register', { method: 'POST', body: input });
+  }, []);
+
+  const verifyOtp = useCallback(async (challengeId: string, code: string) => {
+    const session = await api<Session>('/auth/otp/verify', {
+      method: 'POST',
+      body: { challenge_id: challengeId, code },
+    });
+    setSession(session);
+    return session;
+  }, []);
+
+  const resendOtp = useCallback(async (challengeId: string) => {
+    return api<AuthChallenge>('/auth/otp/resend', {
+      method: 'POST',
+      body: { challenge_id: challengeId },
+    });
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } finally {
+      setSession(null);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (!getSession()) return;
+    const user = await api<User>('/auth/me');
+    const session = getSession();
+    if (session) setSession({ ...session, user });
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: getUser(),
+      isAuthenticated: !!getSession(),
+      login,
+      register,
+      verifyOtp,
+      resendOtp,
+      logout,
+      refreshUser,
+    }),
+    [login, register, verifyOtp, resendOtp, logout, refreshUser],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth doit être utilisé dans <AuthProvider>');
+  return ctx;
+}
