@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info:
+  title: Relais Diaspora API
+  version: 0.1.0
+  description: >-
+    API de la PWA Relais Diaspora. Contrat d'API — aucune logique
+    implémentée à ce stade (squelette J2).
+servers:
+  - url: /api/v1
+    description: API v1 (préfixe /api/v1)
+paths:
+  /healthz:
+    get:
+      summary: Healthcheck applicatif
+      responses:
+        '200':
+          description: Service opérationnel
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
