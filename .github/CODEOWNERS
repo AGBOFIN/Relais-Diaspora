@@ -1,0 +1,17 @@
+# Propriétaires du code — remplacer les pseudos par les vrais comptes GitHub.
+# Règle : toute modification d'un dossier listé requiert l'approbation du propriétaire.
+
+# Apprenant A — backend et simulateur PSP (J1-J4)
+/backend/          @APPRENANT_A
+/psp-simulator/    @APPRENANT_A
+
+# Apprenant B — frontend (J1-J4)
+/frontend/         @APPRENANT_B
+
+# Fichiers partagés : validation conjointe obligatoire
+/docs/             @APPRENANT_A @APPRENANT_B
+/docker/           @APPRENANT_A @APPRENANT_B
+/.github/          @APPRENANT_A @APPRENANT_B
+/docker-compose.yml @APPRENANT_A @APPRENANT_B
+/.env.example      @APPRENANT_A @APPRENANT_B
+/openapi.yaml      @APPRENANT_A @APPRENANT_B
