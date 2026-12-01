@@ -1,0 +1,19 @@
+# Veille technologique — modèle de fiche
+
+Une fiche par sujet traité. Thèmes prévus : **sécurité**, **PWA**, **WebRTC**, **DevOps**.
+
+```
+## <Thème> — <sujet précis>
+- **Date :**
+- **Sources :** (liens, docs officielles, articles — pas de contenu copié tel quel)
+
+### 5 points clés
+1. ...
+2. ...
+3. ...
+4. ...
+5. ...
+
+### Application au projet Relais Diaspora
+- ...
+```
