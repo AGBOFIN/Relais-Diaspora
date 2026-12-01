@@ -1,0 +1,80 @@
+# Squelette J2 : 3 réseaux cloisonnés. Seuls le WAF et LiveKit publient des ports.
+name: relais-diaspora
+networks:
+  edge: {}
+  app: {}
+  data: { internal: true }
+volumes: { pgdata: {}, files: {} }
+
+services:
+  waf:
+    image: owasp/modsecurity-crs:4.25-lts-nginx
+    environment:
+      BACKEND: http://nginx:80
+      PORT: 8080
+      PARANOIA: 1
+      MODSEC_RULE_ENGINE: DetectionOnly   # J2 ; passer à "On" à J7
+    ports: ["8080:8080"]
+    networks: [edge]
+    depends_on: [nginx]
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes: ["./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    networks: [edge, app]
+    depends_on: [api, reverb, frontend]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost/healthz"], interval: 15s }
+
+  frontend:
+    build: ./frontend
+    networks: [app]
+
+  api:
+    build: ./backend
+    user: "1000:1000"
+    env_file: .env
+    volumes: ["files:/var/www/storage/app/private"]
+    networks: [app, data]
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "php", "artisan", "about"], interval: 30s }
+
+  reverb:
+    build: ./backend
+    user: "1000:1000"
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    env_file: .env
+    networks: [app, data]
+
+  worker:
+    build: ./backend
+    user: "1000:1000"
+    command: php artisan queue:work redis --tries=3
+    env_file: .env
+    networks: [app, data]
+
+  psp-simulator:
+    build: ./psp-simulator
+    user: "1000:1000"
+    env_file: .env
+    networks: [app]
+
+  livekit:
+    image: livekit/livekit-server:v1.8
+    command: --dev --bind 0.0.0.0
+    ports: ["7880:7880", "7881:7881", "50000-50100:50000-50100/udp"]
+    networks: [edge, app]
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"], interval: 10s }
+
+  redis:
+    image: redis:7-alpine
+    networks: [data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s }

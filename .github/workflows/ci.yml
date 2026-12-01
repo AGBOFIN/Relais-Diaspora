@@ -1,0 +1,47 @@
+name: CI
+on: { pull_request: {}, push: { branches: [main] } }
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres: { image: "postgres:18-alpine", env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: relais }, ports: ["5432:5432"] }
+      redis: { image: "redis:7-alpine", ports: ["6379:6379"] }
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", coverage: none }
+      - run: composer install --no-interaction --prefer-dist
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse
+      - run: vendor/bin/pest
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm run lint && npm run test -- --run && npm run build
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: aquasecurity/trivy-action@master
+        with: { scan-type: fs, severity: "HIGH,CRITICAL", exit-code: "1" }
+  images:
+    needs: [backend, frontend, security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+  e2e:
+    needs: [images]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose up -d --wait
+      - run: npx playwright install --with-deps && npx playwright test
