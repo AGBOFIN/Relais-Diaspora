@@ -396,9 +396,19 @@ export const handlers = [
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
     if (m.provider_id !== user.id) return forbidden('Seul l\'intervenant déclare les étapes.');
 
-    const form = await request.formData();
-    const kind = String(form.get('kind') ?? '');
-    const note = form.get('note') ? String(form.get('note')) : null;
+    // Le front envoie du JSON (kind/note) ; multipart accepté aussi pour les uploads.
+    const contentType = request.headers.get('Content-Type') ?? '';
+    let kind = '';
+    let note: string | null = null;
+    if (contentType.includes('application/json')) {
+      const body = (await request.json()) as { kind?: string; note?: string };
+      kind = String(body.kind ?? '');
+      note = body.note ?? null;
+    } else {
+      const form = await request.formData();
+      kind = String(form.get('kind') ?? '');
+      note = form.get('note') ? String(form.get('note')) : null;
+    }
     const step = missionStep(kind, note, new Date().toISOString());
     m.steps.push(step);
 
@@ -410,7 +420,8 @@ export const handlers = [
       delivered: 'livree',
       confirmed: 'confirmee',
     };
-    if (map[kind]) m.status = map[kind];
+    const next = kind ? map[kind] : undefined;
+    if (next) m.status = next;
     return json(step, 201);
   }),
 

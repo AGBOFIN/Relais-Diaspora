@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout, type NavItem } from './components/ui/Layout';
+import { InstallBanner } from './components/ui/InstallBanner';
 import { SkeletonList } from './components/ui/Skeleton';
 import { useAuth } from './lib/auth';
 import { flushOfflineQueue } from './lib/hooks';
@@ -15,6 +16,7 @@ const Register = lazy(() => import('./pages/Register'));
 const OtpVerify = lazy(() => import('./pages/OtpVerify'));
 const MissionsHome = lazy(() => import('./pages/MissionsHome'));
 const MissionDetail = lazy(() => import('./pages/MissionDetail'));
+const Call = lazy(() => import('./pages/Call'));
 const NewRequest = lazy(() => import('./pages/NewRequest'));
 const RequestOffers = lazy(() => import('./pages/RequestOffers'));
 const RequestsMarket = lazy(() => import('./pages/RequestsMarket'));
@@ -105,6 +107,7 @@ function AppRoutes() {
           <Route path="/missions" element={<MissionsHome />} />
           <Route path="/missions/nouvelle" element={<RequireAuth roles={['client']}><NewRequest /></RequireAuth>} />
           <Route path="/missions/:id" element={<MissionDetail />} />
+          <Route path="/missions/:id/appel" element={<Call />} />
           <Route path="/demandes" element={<RequireAuth roles={['provider']}><RequestsMarket /></RequireAuth>} />
           <Route path="/demandes/:id/offres" element={<RequireAuth roles={['client', 'provider']}><RequestOffers /></RequireAuth>} />
           <Route path="/intervenant" element={<RequireAuth roles={['provider']}><ProviderHome /></RequireAuth>} />
@@ -141,5 +144,10 @@ export default function App() {
     };
   }, []);
 
-  return <AppRoutes />;
+  return (
+    <>
+      <AppRoutes />
+      <InstallBanner />
+    </>
+  );
 }
