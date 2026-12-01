@@ -158,15 +158,16 @@ export function useMissionOffline(id: string | undefined) {
 export function useAddStep(missionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (form: FormData) =>
-      api(`/missions/${missionId}/steps`, { method: 'POST', body: form }),
+    mutationFn: (input: { kind: string; note?: string }) =>
+      api(`/missions/${missionId}/steps`, { method: 'POST', body: input }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['missions', missionId] }),
-    onError: async (e) => {
+    onError: async (e, input) => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        // JSON rejouable tel quel par flushOfflineQueue.
         await enqueueAction({
           path: `/missions/${missionId}/steps`,
           method: 'POST',
-          body: null, // FormData non rejouable tel quel : on note l'action
+          body: input,
         });
       }
       throw e;

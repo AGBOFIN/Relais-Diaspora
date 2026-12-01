@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   useAddStep,
-  useCallToken,
   useConfirmPayment,
   useCreatePayment,
   useDeliveryCode,
@@ -15,6 +14,7 @@ import {
   useVerifyDeliveryCode,
 } from '../lib/hooks';
 import { ApiError, API_BASE } from '../lib/api';
+import { useMissionRealtime } from '../lib/useRealtime';
 import { Button } from '../components/ui/Button';
 import { Card, Tag } from '../components/ui/Card';
 import { Stepper, type Step } from '../components/ui/Stepper';
@@ -67,6 +67,7 @@ function stepsFromMission(status: MissionStatus, steps: { kind: string; created_
 export default function MissionDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: mission, isLoading, isError, refetch } = useMission(id);
+  useMissionRealtime(id);
   const { data: payment } = usePayment(id);
   const { data: messages } = useMessages(id);
   const sendMessage = useSendMessage(id ?? '');
@@ -82,7 +83,6 @@ export default function MissionDetail() {
   const disputePayment = useDisputePayment(payment?.id ?? '');
   const verifyCode = useVerifyDeliveryCode(id ?? '');
   const addStep = useAddStep(id ?? '');
-  const callToken = useCallToken(id ?? '');
   const review = useReview(id ?? '');
   const [otp, setOtp] = useState('');
   const [deliveryCode, setDeliveryCode] = useState('');
@@ -277,12 +277,7 @@ export default function MissionDetail() {
             loading={addStep.isPending}
             onSubmit={(kind, note) =>
               addStep.mutate(
-                (() => {
-                  const fd = new FormData();
-                  fd.set('kind', kind);
-                  if (note) fd.set('note', note);
-                  return fd;
-                })(),
+                { kind, ...(note ? { note } : {}) },
                 { onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur') },
               )
             }
@@ -316,17 +311,11 @@ export default function MissionDetail() {
       {/* Appel */}
       <Card>
         <h2 className="mb-2 font-display font-bold text-encre">Appel audio</h2>
-        <Button
-          variant="secondary"
-          loading={callToken.isPending}
-          onClick={() =>
-            callToken.mutate(undefined, {
-              onSuccess: () => alert('Appel simulé : le jeton LiveKit a été obtenu. Activez VITE_LIVEKIT_URL pour un appel réel.'),
-            })
-          }
-        >
-          📞 Appeler {mission.counterparty_pseudonym}
-        </Button>
+        <Link to={`/missions/${mission.id}/appel`}>
+          <Button variant="secondary" className="w-full">
+            📞 Appeler {mission.counterparty_pseudonym}
+          </Button>
+        </Link>
         <p className="mt-1 text-xs text-gris">Aucun numéro n'est visible ni nécessaire.</p>
       </Card>
 
