@@ -2,28 +2,36 @@ import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Logo } from '../components/ui/Logo';
+import { IconCart, IconUsers, IconPin, IconCard } from '../components/ui/icons';
 
 const steps = [
-  { icon: '🛒', title: 'Commandez', text: 'Décrivez votre course, service ou mission en 3 minutes.' },
-  { icon: '🤝', title: 'Choisissez', text: 'Comparez les offres par prix et délai — jamais de contact direct.' },
-  { icon: '📍', title: 'Suivez', text: 'Frise en temps réel, preuves photo, code de remise sécurisé.' },
-  { icon: '💳', title: 'Payez', text: 'Paiement séquestré, libéré uniquement après votre confirmation.' },
+  {
+    icon: IconCart,
+    title: 'Commandez',
+    text: 'Décrivez votre course, service ou mission en 3 minutes.',
+  },
+  {
+    icon: IconUsers,
+    title: 'Choisissez',
+    text: 'Comparez les offres par prix et délai — jamais de contact direct.',
+  },
+  {
+    icon: IconPin,
+    title: 'Suivez',
+    text: 'Frise en temps réel, preuves photo, code de remise sécurisé.',
+  },
+  {
+    icon: IconCard,
+    title: 'Payez',
+    text: 'Paiement séquestré, libéré uniquement après votre confirmation.',
+  },
 ];
 
 export default function Landing() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-8 sm:max-w-lg">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Logo size={44} />
-          <span className="font-display text-lg font-bold text-encre">Relais Diaspora</span>
-        </div>
-        <Link
-          to="/connexion"
-          className="flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-vert hover:bg-vert/5"
-        >
-          Se connecter
-        </Link>
+      <header className="flex items-center">
+        <Logo size={48} />
       </header>
 
       <main className="flex flex-1 flex-col gap-6 py-8">
@@ -43,8 +51,8 @@ export default function Landing() {
           {steps.map((s) => (
             <li key={s.title}>
               <Card className="flex items-start gap-4">
-                <span aria-hidden="true" className="text-2xl">
-                  {s.icon}
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-vert/10 text-vert">
+                  <s.icon className="h-6 w-6" />
                 </span>
                 <div>
                   <h2 className="font-display font-bold text-encre">{s.title}</h2>
@@ -59,6 +67,11 @@ export default function Landing() {
           <Link to="/inscription">
             <Button size="lg" className="w-full">
               Créer un compte
+            </Button>
+          </Link>
+          <Link to="/connexion">
+            <Button variant="secondary" size="lg" className="w-full">
+              Se connecter
             </Button>
           </Link>
           <p className="text-center text-xs text-gris">
