@@ -83,11 +83,10 @@ export const handlers = [
     const errors: Record<string, string[]> = {};
     if (!body.pseudonym || body.pseudonym.length < 3) errors.pseudonym = ['3 caractères minimum.'];
     if (!body.email?.includes('@')) errors.email = ['E-mail invalide.'];
-    if ((body.password ?? '').length < 10) errors.password = ['10 caractères minimum.'];
+    if ((body.password ?? '').length < 8) errors.password = ['8 caractères minimum.'];
     if (body.password !== body.password_confirmation)
       errors.password_confirmation = ['Les mots de passe diffèrent.'];
-    if (body.consent !== true)
-      errors.consent = ["Vous devez accepter la politique d'utilisation."];
+    if (body.consent !== true) errors.consent = ["Vous devez accepter la politique d'utilisation."];
     if (Object.keys(errors).length) return validation(errors);
 
     const challengeId = uuid();
@@ -145,10 +144,7 @@ export const handlers = [
     }
     if (body.code !== challenge.code) {
       challenge.attempts_left -= 1;
-      return json(
-        { message: 'Code incorrect.', attempts_left: challenge.attempts_left },
-        401,
-      );
+      return json({ message: 'Code incorrect.', attempts_left: challenge.attempts_left }, 401);
     }
 
     db.challenges.delete(body.challenge_id);
@@ -271,7 +267,9 @@ export const handlers = [
     if (!body.delay_hours || body.delay_hours <= 0)
       return validation({ delay_hours: ['Délai en heures requis.'] });
 
-    const existing = db.offers.find((o) => o.request_id === params.id && o.provider_pseudonym === user.pseudonym);
+    const existing = db.offers.find(
+      (o) => o.request_id === params.id && o.provider_pseudonym === user.pseudonym,
+    );
     if (existing) return json({ message: 'Vous avez déjà proposé une offre.' }, 409);
 
     const offer: Offer = {
@@ -327,7 +325,11 @@ export const handlers = [
       request: r,
       steps: [
         missionStep('published', 'Demande publiée', r.created_at),
-        missionStep('attributed', `Offre de ${offer.provider_pseudonym} acceptée`, new Date().toISOString()),
+        missionStep(
+          'attributed',
+          `Offre de ${offer.provider_pseudonym} acceptée`,
+          new Date().toISOString(),
+        ),
       ],
       proofs: [],
       created_at: new Date().toISOString(),
@@ -345,8 +347,12 @@ export const handlers = [
     const url = new URL(request.url);
     const role = url.searchParams.get('role');
     const status = url.searchParams.get('status');
-    let list = [...db.missions.values()].filter(
-      (m) => (role === 'client' ? m.client_id === user.id : role === 'provider' ? m.provider_id === user.id : true),
+    let list = [...db.missions.values()].filter((m) =>
+      role === 'client'
+        ? m.client_id === user.id
+        : role === 'provider'
+          ? m.provider_id === user.id
+          : true,
     );
     if (status) list = list.filter((m) => m.status === status);
     return json({
@@ -359,7 +365,9 @@ export const handlers = [
           title: m.title,
           type: m.type,
           price_xof: m.price_xof,
-          counterparty_pseudonym: isClient ? m.counterparty_pseudonym : (db.users.get(m.client_id)?.pseudonym ?? ''),
+          counterparty_pseudonym: isClient
+            ? m.counterparty_pseudonym
+            : (db.users.get(m.client_id)?.pseudonym ?? ''),
           my_role: isClient ? 'client' : 'provider',
           address: m.address ?? null,
           created_at: m.created_at,
@@ -373,7 +381,11 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const m = db.missions.get(String(params.id));
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
-    if (m.client_id !== user.id && m.provider_id !== user.id && user.role !== 'manager')
+    if (
+      m.client_id !== user.id &&
+      m.provider_id !== user.id &&
+      !['manager', 'admin'].includes(user.role)
+    )
       return forbidden('Vous ne participez pas à cette mission.');
 
     const isClient = m.client_id === user.id;
@@ -394,7 +406,7 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const m = db.missions.get(String(params.id));
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
-    if (m.provider_id !== user.id) return forbidden('Seul l\'intervenant déclare les étapes.');
+    if (m.provider_id !== user.id) return forbidden("Seul l'intervenant déclare les étapes.");
 
     // Le front envoie du JSON (kind/note) ; multipart accepté aussi pour les uploads.
     const contentType = request.headers.get('Content-Type') ?? '';
@@ -429,13 +441,11 @@ export const handlers = [
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const m = db.missions.get(String(params.id));
-    if (!m || m.provider_id !== user.id)
-      return forbidden('Seul l\'intervenant dépose des preuves.');
+    if (!m || m.provider_id !== user.id) return forbidden("Seul l'intervenant dépose des preuves.");
     const form = await request.formData();
     const file = form.get('file') as File | null;
     if (!file) return validation({ file: ['Fichier requis.'] });
-    if (file.size > 5 * 1024 * 1024)
-      return validation({ file: ['Image trop lourde (max 5 Mo).'] });
+    if (file.size > 5 * 1024 * 1024) return validation({ file: ['Image trop lourde (max 5 Mo).'] });
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
       return validation({ file: ['Format accepté : JPEG, PNG ou WebP.'] });
 
@@ -449,7 +459,9 @@ export const handlers = [
     };
     m.proofs.push(proof);
     if (!m.steps.some((s) => s.kind === 'proof_deposited')) {
-      m.steps.push(missionStep('proof_deposited', 'Preuve photo déposée', new Date().toISOString()));
+      m.steps.push(
+        missionStep('proof_deposited', 'Preuve photo déposée', new Date().toISOString()),
+      );
       m.status = 'preuve_deposee';
     }
     return json(proof, 201);
@@ -468,19 +480,14 @@ export const handlers = [
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const m = db.missions.get(String(params.id));
-    if (!m || m.provider_id !== user.id)
-      return forbidden('Seul l\'intervenant saisit le code.');
+    if (!m || m.provider_id !== user.id) return forbidden("Seul l'intervenant saisit le code.");
     const body = (await request.json()) as { code: string };
     const dc = db.deliveryCodes.get(m.id);
     const attempts = (db.deliveryAttempts.get(m.id) ?? 0) + 1;
     db.deliveryAttempts.set(m.id, attempts);
-    if (attempts > 5)
-      return json({ message: 'Trop de tentatives. Contactez le support.' }, 422);
+    if (attempts > 5) return json({ message: 'Trop de tentatives. Contactez le support.' }, 422);
     if (!dc || dc.used || dc.code !== body.code) {
-      return json(
-        { message: 'Code invalide.', attempts_left: 5 - attempts },
-        422,
-      );
+      return json({ message: 'Code invalide.', attempts_left: 5 - attempts }, 422);
     }
     dc.used = true;
     m.status = 'livree';
@@ -505,6 +512,36 @@ export const handlers = [
     });
   }),
 
+  http.post(`${API}/missions/:id/review`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id) return forbidden('Seul le client peut laisser un avis.');
+    if (m.status !== 'confirmee')
+      return json({ message: 'Avis possible uniquement après clôture de la mission.' }, 409);
+    if (db.reviews.some((r) => r.mission_id === m.id && r.author_id === user.id))
+      return json({ message: 'Vous avez déjà laissé un avis.' }, 409);
+
+    const body = (await request.json()) as { rating?: number; comment?: string };
+    const rating = Number(body.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+      return validation({ rating: ['Note entière entre 1 et 5 requise.'] });
+    if (body.comment && body.comment.length > 1000)
+      return validation({ comment: ['1000 caractères maximum.'] });
+
+    const review = {
+      id: uuid(),
+      mission_id: m.id,
+      author_id: user.id,
+      rating,
+      comment: body.comment ?? null,
+      created_at: new Date().toISOString(),
+    };
+    db.reviews.push(review);
+    return json(review, 201);
+  }),
+
   // ===== MESSAGES =====
   http.get(`${API}/missions/:id/messages`, ({ request, params }) => {
     const user = userFromRequest(request);
@@ -516,7 +553,9 @@ export const handlers = [
     return json({
       data: messages.map((msg) => ({
         ...msg,
-        is_mine: (isClient ? msg.sender_pseudonym === user.pseudonym : msg.sender_pseudonym !== user.pseudonym),
+        is_mine: isClient
+          ? msg.sender_pseudonym === user.pseudonym
+          : msg.sender_pseudonym !== user.pseudonym,
       })),
     });
   }),
@@ -576,15 +615,14 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const idem = request.headers.get('Idempotency-Key');
     if (!idem) return json({ message: 'En-tête Idempotency-Key requis.' }, 422);
-    if (db.idempotency.has(idem))
-      return json(db.idempotency.get(idem) as JsonBodyType, 201);
+    if (db.idempotency.has(idem)) return json(db.idempotency.get(idem) as JsonBodyType, 201);
 
     const body = (await request.json()) as { mission_id: string };
     const m = db.missions.get(body.mission_id);
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
     if (m.client_id !== user.id) return forbidden('Seul le client paie.');
     if (m.status !== 'attribuee' && m.status !== 'en_cours' && m.status !== 'preuve_deposee')
-      return json({ message: 'La mission n\'est pas payable dans cet état.' }, 409);
+      return json({ message: "La mission n'est pas payable dans cet état." }, 409);
 
     const existing = [...db.payments.values()].find((p) => p.mission_id === m.id);
     if (existing) return json(existing, 201);
@@ -614,7 +652,12 @@ export const handlers = [
     const payment = [...db.payments.values()].find((p) => p.mission_id === missionId);
     if (!payment) return json({ message: 'Aucun paiement pour cette mission.' }, 404);
     const m = db.missions.get(payment.mission_id);
-    if (m && m.client_id !== user.id && m.provider_id !== user.id && user.role !== 'manager')
+    if (
+      m &&
+      m.client_id !== user.id &&
+      m.provider_id !== user.id &&
+      !['manager', 'admin'].includes(user.role)
+    )
       return forbidden('Paiement réservé aux participants.');
     return json(payment);
   }),
@@ -628,8 +671,7 @@ export const handlers = [
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
 
     const body = (await request.json()) as { otp: string };
-    if (body.otp !== OTP_CODE)
-      return json({ message: 'Code OTP invalide.' }, 422);
+    if (body.otp !== OTP_CODE) return json({ message: 'Code OTP invalide.' }, 422);
 
     const isClient = m.client_id === user.id;
     const isProvider = m.provider_id === user.id;
@@ -645,10 +687,7 @@ export const handlers = [
       payment.timeline?.push({ state: 'cloture', at: new Date().toISOString() });
       m.status = 'confirmee';
     } else {
-      return json(
-        { message: `Transition impossible depuis l'état « ${payment.state} ».` },
-        422,
-      );
+      return json({ message: `Transition impossible depuis l'état « ${payment.state} ».` }, 422);
     }
     return json(payment);
   }),
@@ -693,7 +732,7 @@ export const handlers = [
     const kind = String(form.get('kind') ?? '');
     const doc = form.get('fictive_doc') as File | null;
     if (!['livreur', 'prestataire', 'gardien'].includes(kind))
-      return validation({ kind: ['Type d\'intervenant invalide.'] });
+      return validation({ kind: ["Type d'intervenant invalide."] });
     if (!doc) return validation({ fictive_doc: ['Pièce fictive requise.'] });
 
     const profile = {
@@ -720,7 +759,8 @@ export const handlers = [
   // ===== BACK-OFFICE =====
   http.get(`${API}/manager/providers`, ({ request }) => {
     const user = userFromRequest(request);
-    if (!user || user.role !== 'manager') return forbidden('Rôle responsable requis.');
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
     return json({
       data: [...db.providerProfiles.values()].filter((p) => p.status === 'pending'),
     });
@@ -728,7 +768,8 @@ export const handlers = [
 
   http.post(`${API}/manager/providers/:id/validate`, async ({ request, params }) => {
     const user = userFromRequest(request);
-    if (!user || user.role !== 'manager') return forbidden('Rôle responsable requis.');
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
     const profile = db.providerProfiles.get(String(params.id));
     if (!profile) return json({ message: 'Profil introuvable.' }, 404);
     const body = (await request.json()) as { decision: 'validated' | 'rejected' };
@@ -738,19 +779,22 @@ export const handlers = [
 
   http.get(`${API}/manager/alerts`, ({ request }) => {
     const user = userFromRequest(request);
-    if (!user || user.role !== 'manager') return forbidden('Rôle responsable requis.');
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
     return json({ data: db.alerts });
   }),
 
   http.get(`${API}/manager/disputes`, ({ request }) => {
     const user = userFromRequest(request);
-    if (!user || user.role !== 'manager') return forbidden('Rôle responsable requis.');
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
     return json({ data: db.disputes.filter((d) => d.state === 'open') });
   }),
 
   http.post(`${API}/manager/disputes/:id/resolve`, async ({ request, params }) => {
     const user = userFromRequest(request);
-    if (!user || user.role !== 'manager') return forbidden('Rôle responsable requis.');
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
     const dispute = db.disputes.find((d) => d.id === params.id);
     if (!dispute) return json({ message: 'Litige introuvable.' }, 404);
     const body = (await request.json()) as { decision: 'pay' | 'refund'; motive: string };

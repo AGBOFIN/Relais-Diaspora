@@ -45,6 +45,14 @@ export const db = {
   providerProfiles: new Map<string, ProviderProfile & { user_id: string; decision?: string }>(),
   alerts: [] as Alert[],
   disputes: [] as Dispute[],
+  reviews: [] as {
+    id: string;
+    mission_id: string;
+    author_id: string;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+  }[],
   pushSubscriptions: [] as unknown[],
   idempotency: new Map<string, unknown>(), // key -> réponse
   deliveryAttempts: new Map<string, number>(),
@@ -117,7 +125,7 @@ function seed(): void {
     client_id: client.id,
     type: 'service',
     title: 'Plomberie — fuite évier',
-    description: 'Fuite sous l\'évier de la cuisine, besoin d\'un plombier.',
+    description: "Fuite sous l'évier de la cuisine, besoin d'un plombier.",
     budget_cap_xof: 20000,
     location: 'Cococodji, Lomé',
     deadline_at: iso(60 * 48),
@@ -227,8 +235,18 @@ function seed(): void {
     request: reqDone,
     steps: [
       { id: uuid(401), kind: 'published', note: 'Demande publiée', created_at: iso(-60 * 24 * 3) },
-      { id: uuid(402), kind: 'attributed', note: 'Offre de Kofi acceptée', created_at: iso(-60 * 24 * 3 + 60) },
-      { id: uuid(403), kind: 'in_progress', note: 'Kofi est en route vers le marché', created_at: iso(-120) },
+      {
+        id: uuid(402),
+        kind: 'attributed',
+        note: 'Offre de Kofi acceptée',
+        created_at: iso(-60 * 24 * 3 + 60),
+      },
+      {
+        id: uuid(403),
+        kind: 'in_progress',
+        note: 'Kofi est en route vers le marché',
+        created_at: iso(-120),
+      },
     ],
     proofs: [],
     created_at: iso(-60 * 24 * 3),
@@ -248,7 +266,7 @@ function seed(): void {
       id: uuid(502),
       sender_pseudonym: 'Afi',
       is_mine: true,
-      body: 'Parfait, merci. N\'oublie pas le reçu.',
+      body: "Parfait, merci. N'oublie pas le reçu.",
       masked: false,
       created_at: iso(-80),
     },
@@ -328,6 +346,7 @@ export function resetDb(): void {
   db.providerProfiles.clear();
   db.alerts = [];
   db.disputes = [];
+  db.reviews = [];
   db.pushSubscriptions = [];
   db.idempotency.clear();
   db.deliveryAttempts.clear();
