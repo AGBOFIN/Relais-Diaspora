@@ -216,8 +216,7 @@ export function useReview(missionId: string) {
 export function useMessages(missionId: string | undefined) {
   return useQuery({
     queryKey: ['messages', missionId],
-    queryFn: () =>
-      api<{ data: Message[] }>(`/missions/${missionId}/messages`),
+    queryFn: () => api<{ data: Message[] }>(`/missions/${missionId}/messages`),
     select: (d) => d.data,
     enabled: !!missionId,
   });
@@ -379,7 +378,15 @@ export function useDisputes(enabled: boolean) {
 export function useResolveDispute() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision, motive }: { id: string; decision: 'pay' | 'refund'; motive: string }) =>
+    mutationFn: ({
+      id,
+      decision,
+      motive,
+    }: {
+      id: string;
+      decision: 'pay' | 'refund';
+      motive: string;
+    }) =>
       api(`/manager/disputes/${id}/resolve`, {
         method: 'POST',
         body: { decision, motive },

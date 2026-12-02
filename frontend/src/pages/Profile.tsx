@@ -60,8 +60,20 @@ export default function Profile() {
           <h2 className="mb-2 font-display font-bold text-encre">Profil intervenant</h2>
           {providerProfile ? (
             <div className="flex items-center gap-2">
-              <Tag tone={providerProfile.status === 'validated' ? 'vert' : providerProfile.status === 'rejected' ? 'rouge' : 'or'}>
-                {providerProfile.status === 'validated' ? 'Validé' : providerProfile.status === 'rejected' ? 'Rejeté' : 'En attente'}
+              <Tag
+                tone={
+                  providerProfile.status === 'validated'
+                    ? 'vert'
+                    : providerProfile.status === 'rejected'
+                      ? 'rouge'
+                      : 'or'
+                }
+              >
+                {providerProfile.status === 'validated'
+                  ? 'Validé'
+                  : providerProfile.status === 'rejected'
+                    ? 'Rejeté'
+                    : 'En attente'}
               </Tag>
               <span className="text-sm capitalize text-gris">{providerProfile.kind}</span>
             </div>
@@ -76,14 +88,18 @@ export default function Profile() {
       <Card>
         <h2 className="mb-2 font-display font-bold text-encre">Confidentialité</h2>
         <ul className="list-disc pl-5 text-sm text-gris">
-          <li>Votre e-mail et téléphone ne sont <strong>jamais affichés</strong> aux autres.</li>
+          <li>
+            Votre e-mail et téléphone ne sont <strong>jamais affichés</strong> aux autres.
+          </li>
           <li>Les coordonnées partagées dans le chat sont bloquées automatiquement.</li>
           <li>Le jeton de session est conservé en mémoire uniquement (jamais en localStorage).</li>
         </ul>
       </Card>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{error}</p>
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          {error}
+        </p>
       )}
 
       <Button variant="danger" size="lg" onClick={() => setConfirmLogout(true)}>

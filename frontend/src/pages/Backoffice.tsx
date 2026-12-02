@@ -68,7 +68,12 @@ function ProvidersTab() {
   if (isLoading) return <SkeletonList rows={3} />;
   if (isError) return <ErrorState onRetry={() => void refetch()} />;
   if (!providers?.length)
-    return <EmptyState title="Aucun intervenant en attente" message="Les nouvelles demandes de validation apparaîtront ici." />;
+    return (
+      <EmptyState
+        title="Aucun intervenant en attente"
+        message="Les nouvelles demandes de validation apparaîtront ici."
+      />
+    );
 
   return (
     <ul className="flex flex-col gap-3">
@@ -82,7 +87,11 @@ function ProvidersTab() {
               </div>
               <Tag tone="or">En attente</Tag>
             </div>
-            {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
               <Button
                 size="md"
@@ -99,9 +108,7 @@ function ProvidersTab() {
               <Button
                 variant="danger"
                 size="md"
-                onClick={() =>
-                  validate.mutate({ id: p.id, decision: 'rejected' })
-                }
+                onClick={() => validate.mutate({ id: p.id, decision: 'rejected' })}
               >
                 Rejeter
               </Button>
@@ -117,7 +124,10 @@ function AlertsTab() {
   const { data: alerts, isLoading, isError, refetch } = useAlerts(true);
   if (isLoading) return <SkeletonList rows={3} />;
   if (isError) return <ErrorState onRetry={() => void refetch()} />;
-  if (!alerts?.length) return <EmptyState title="Aucune alerte" message="Les détections de contacts apparaîtront ici." />;
+  if (!alerts?.length)
+    return (
+      <EmptyState title="Aucune alerte" message="Les détections de contacts apparaîtront ici." />
+    );
 
   return (
     <ul className="flex flex-col gap-3">
@@ -155,7 +165,9 @@ function DisputesTab() {
   if (isLoading) return <SkeletonList rows={3} />;
   if (isError) return <ErrorState onRetry={() => void refetch()} />;
   if (!disputes?.length)
-    return <EmptyState title="Aucun litige" message="Les contestations de paiement apparaîtront ici." />;
+    return (
+      <EmptyState title="Aucun litige" message="Les contestations de paiement apparaîtront ici." />
+    );
 
   return (
     <ul className="flex flex-col gap-3">
@@ -176,7 +188,11 @@ function DisputesTab() {
               minLength={10}
               placeholder="Expliquez la décision pour le journal d'audit…"
             />
-            {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
               <Button
                 size="md"

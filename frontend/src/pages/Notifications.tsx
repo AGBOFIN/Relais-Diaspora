@@ -10,9 +10,27 @@ import { useAuth } from '../lib/auth';
 export default function Notifications() {
   const { user } = useAuth();
   const [items] = useState([
-    { id: 'n1', title: 'Nouvelle offre reçue', body: 'Kofi a proposé 12 000 FCFA pour vos courses.', at: 'il y a 2 h', read: false },
-    { id: 'n2', title: 'Mission en cours', body: 'Votre mission « Courses pharmacie » est en cours.', at: 'hier', read: true },
-    { id: 'n3', title: 'Paiement séquestré', body: '7 500 FCFA sont séquestrés pour votre mission.', at: 'hier', read: true },
+    {
+      id: 'n1',
+      title: 'Nouvelle offre reçue',
+      body: 'Kofi a proposé 12 000 FCFA pour vos courses.',
+      at: 'il y a 2 h',
+      read: false,
+    },
+    {
+      id: 'n2',
+      title: 'Mission en cours',
+      body: 'Votre mission « Courses pharmacie » est en cours.',
+      at: 'hier',
+      read: true,
+    },
+    {
+      id: 'n3',
+      title: 'Paiement séquestré',
+      body: '7 500 FCFA sont séquestrés pour votre mission.',
+      at: 'hier',
+      read: true,
+    },
   ]);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -51,13 +69,19 @@ export default function Notifications() {
           Soyez averti des offres, étapes et paiements, même application fermée.
         </p>
         {permission === 'granted' && <Tag tone="vert">Notifications activées</Tag>}
-        {permission === 'denied' && <Tag tone="rouge">Notifications bloquées par le navigateur</Tag>}
+        {permission === 'denied' && (
+          <Tag tone="rouge">Notifications bloquées par le navigateur</Tag>
+        )}
         {permission !== 'granted' && permission !== 'denied' && (
           <Button size="md" onClick={() => void enablePush()}>
             Activer les notifications
           </Button>
         )}
-        {error && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+            {error}
+          </p>
+        )}
         {user && <p className="mt-2 text-xs text-gris">Compte : {user.pseudonym}</p>}
       </Card>
 

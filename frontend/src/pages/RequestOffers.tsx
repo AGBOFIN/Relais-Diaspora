@@ -67,7 +67,10 @@ export default function RequestOffers() {
       {isLoading && <SkeletonList rows={3} />}
       {isError && <ErrorState onRetry={() => void refetch()} />}
       {offers?.length === 0 && (
-        <EmptyState title="Aucune offre pour le moment" message="Les intervenants peuvent proposer leurs prix et délais." />
+        <EmptyState
+          title="Aucune offre pour le moment"
+          message="Les intervenants peuvent proposer leurs prix et délais."
+        />
       )}
 
       <ul className="flex flex-col gap-3">
@@ -82,17 +85,22 @@ export default function RequestOffers() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-display text-lg font-bold text-vert">{formatXof(o.price_xof)}</p>
-                  <Tag tone={o.status === 'chosen' ? 'vert' : o.status === 'rejected' ? 'gris' : 'or'}>
-                    {o.status === 'chosen' ? 'Choisie' : o.status === 'rejected' ? 'Non retenue' : 'Proposée'}
+                  <p className="font-display text-lg font-bold text-vert">
+                    {formatXof(o.price_xof)}
+                  </p>
+                  <Tag
+                    tone={o.status === 'chosen' ? 'vert' : o.status === 'rejected' ? 'gris' : 'or'}
+                  >
+                    {o.status === 'chosen'
+                      ? 'Choisie'
+                      : o.status === 'rejected'
+                        ? 'Non retenue'
+                        : 'Proposée'}
                   </Tag>
                 </div>
               </div>
               {isClient && o.status === 'proposed' && request?.status === 'published' && (
-                <Button
-                  loading={choose.isPending}
-                  onClick={() => void onChoose(o.id)}
-                >
+                <Button loading={choose.isPending} onClick={() => void onChoose(o.id)}>
                   Choisir cette offre
                 </Button>
               )}
@@ -102,7 +110,9 @@ export default function RequestOffers() {
       </ul>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{error}</p>
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          {error}
+        </p>
       )}
 
       {/* Formulaire d'offre pour l'intervenant */}
@@ -140,7 +150,9 @@ export default function RequestOffers() {
               maxLength={1000}
             />
             {offerError && (
-              <p role="alert" className="text-sm font-medium text-red-700">{offerError}</p>
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {offerError}
+              </p>
             )}
             <Button type="submit" loading={createOffer.isPending}>
               Envoyer l'offre

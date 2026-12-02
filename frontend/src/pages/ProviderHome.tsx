@@ -31,7 +31,12 @@ export default function ProviderHome() {
     fd.set('city', city);
     // Pièce fictive : on génère un fichier factice côté démo.
     if (!fd.get('fictive_doc')) {
-      fd.set('fictive_doc', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'piece-fictive.png', { type: 'image/png' }));
+      fd.set(
+        'fictive_doc',
+        new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'piece-fictive.png', {
+          type: 'image/png',
+        }),
+      );
     }
     try {
       await onboarding.mutateAsync(fd);
@@ -44,10 +49,14 @@ export default function ProviderHome() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-encre">Bienvenue, {user?.pseudonym}</h1>
+          <h1 className="font-display text-2xl font-bold text-encre">
+            Bienvenue, {user?.pseudonym}
+          </h1>
           <p className="text-sm text-gris">Espace intervenant</p>
         </div>
-        <Button variant="ghost" size="md" onClick={() => void logout()}>Quitter</Button>
+        <Button variant="ghost" size="md" onClick={() => void logout()}>
+          Quitter
+        </Button>
       </div>
 
       <Card>
@@ -58,8 +67,20 @@ export default function ProviderHome() {
         )}
         {profile && (
           <div className="flex items-center gap-3">
-            <Tag tone={profile.status === 'validated' ? 'vert' : profile.status === 'rejected' ? 'rouge' : 'or'}>
-              {profile.status === 'validated' ? 'Validé' : profile.status === 'rejected' ? 'Rejeté' : 'En attente de validation'}
+            <Tag
+              tone={
+                profile.status === 'validated'
+                  ? 'vert'
+                  : profile.status === 'rejected'
+                    ? 'rouge'
+                    : 'or'
+              }
+            >
+              {profile.status === 'validated'
+                ? 'Validé'
+                : profile.status === 'rejected'
+                  ? 'Rejeté'
+                  : 'En attente de validation'}
             </Tag>
             <span className="text-sm text-gris capitalize">{profile.kind}</span>
           </div>
@@ -93,7 +114,11 @@ export default function ProviderHome() {
               <input type="file" name="fictive_doc" accept="image/*" className="sr-only" />
               📎 Joindre la pièce fictive (image)
             </label>
-            {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {error}
+              </p>
+            )}
             <Button type="submit" loading={onboarding.isPending}>
               Soumettre pour validation
             </Button>
@@ -105,15 +130,22 @@ export default function ProviderHome() {
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Accès rapide</h2>
           <div className="flex flex-col gap-2">
-            <Link to="/demandes" className="flex min-h-11 items-center rounded-xl bg-vert px-4 font-semibold text-white">
+            <Link
+              to="/demandes"
+              className="flex min-h-11 items-center rounded-xl bg-vert px-4 font-semibold text-white"
+            >
               Voir les demandes ouvertes
             </Link>
-            <Link to="/missions" className="flex min-h-11 items-center rounded-xl border border-vert px-4 font-semibold text-vert">
+            <Link
+              to="/missions"
+              className="flex min-h-11 items-center rounded-xl border border-vert px-4 font-semibold text-vert"
+            >
               Mes missions
             </Link>
           </div>
           <p className="mt-3 text-xs text-gris">
-            Membre depuis le {formatDate(profile.created_at)} ·Note {profile.rating_avg?.toFixed(1) ?? '—'}
+            Membre depuis le {formatDate(profile.created_at)} ·Note{' '}
+            {profile.rating_avg?.toFixed(1) ?? '—'}
           </p>
         </Card>
       )}

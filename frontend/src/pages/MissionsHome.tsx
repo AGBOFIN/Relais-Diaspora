@@ -36,9 +36,12 @@ export function requestTypeLabel(t: RequestType): string {
 export default function MissionsHome() {
   const { user } = useAuth();
   const isProvider = user?.role === 'provider';
-  const { data: missions, isLoading, isError, refetch } = useMissions(
-    isProvider ? 'provider' : 'client',
-  );
+  const {
+    data: missions,
+    isLoading,
+    isError,
+    refetch,
+  } = useMissions(isProvider ? 'provider' : 'client');
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,7 +60,9 @@ export default function MissionsHome() {
       </div>
 
       {isLoading && <SkeletonList rows={4} />}
-      {isError && <ErrorState message="Impossible de charger vos missions." onRetry={() => void refetch()} />}
+      {isError && (
+        <ErrorState message="Impossible de charger vos missions." onRetry={() => void refetch()} />
+      )}
       {missions && missions.length === 0 && (
         <EmptyState
           title={isProvider ? 'Aucune mission pour le moment' : 'Aucune mission'}
@@ -96,11 +101,17 @@ export default function MissionsHome() {
                   <p className="text-xs text-gris">{formatDateTime(m.created_at)}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Tag tone={m.status === 'confirmee' ? 'vert' : m.status === 'litige' ? 'rouge' : 'or'}>
+                  <Tag
+                    tone={
+                      m.status === 'confirmee' ? 'vert' : m.status === 'litige' ? 'rouge' : 'or'
+                    }
+                  >
                     {missionStatusLabel(m.status)}
                   </Tag>
                   {m.price_xof != null && (
-                    <span className="text-sm font-semibold text-encre">{formatXof(m.price_xof)}</span>
+                    <span className="text-sm font-semibold text-encre">
+                      {formatXof(m.price_xof)}
+                    </span>
                   )}
                 </div>
               </Card>

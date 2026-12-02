@@ -26,7 +26,10 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+    setForm((f) => ({
+      ...f,
+      [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
+    }));
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -98,7 +101,7 @@ export default function Register() {
           {(
             [
               ['client', 'Un client (je commande)'],
-              ['provider', 'Un intervenant (j\'exécute)'],
+              ['provider', "Un intervenant (j'exécute)"],
             ] as const
           ).map(([value, label]) => (
             <label
@@ -122,10 +125,45 @@ export default function Register() {
           ))}
         </fieldset>
 
-        <Input label="Pseudonyme" required minLength={3} maxLength={40} value={form.pseudonym} onChange={set('pseudonym')} error={errors.pseudonym} placeholder="Ex. : Afi" />
-        <Input label="E-mail" type="email" required autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
-        <Input label="Mot de passe" type="password" required minLength={10} autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} hint="10 caractères minimum." />
-        <Input label="Confirmer le mot de passe" type="password" required autoComplete="new-password" value={form.password_confirmation} onChange={set('password_confirmation')} error={errors.password_confirmation} />
+        <Input
+          label="Pseudonyme"
+          required
+          minLength={3}
+          maxLength={40}
+          value={form.pseudonym}
+          onChange={set('pseudonym')}
+          error={errors.pseudonym}
+          placeholder="Ex. : Afi"
+        />
+        <Input
+          label="E-mail"
+          type="email"
+          required
+          autoComplete="email"
+          value={form.email}
+          onChange={set('email')}
+          error={errors.email}
+        />
+        <Input
+          label="Mot de passe"
+          type="password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={form.password}
+          onChange={set('password')}
+          error={errors.password}
+          hint="8 caractères minimum."
+        />
+        <Input
+          label="Confirmer le mot de passe"
+          type="password"
+          required
+          autoComplete="new-password"
+          value={form.password_confirmation}
+          onChange={set('password_confirmation')}
+          error={errors.password_confirmation}
+        />
 
         <label className="flex min-h-11 items-start gap-3 rounded-xl border border-ligne bg-white p-3 text-sm">
           <input
@@ -140,10 +178,15 @@ export default function Register() {
           </span>
         </label>
         {errors.consent && (
-          <p role="alert" className="text-xs font-medium text-red-700">{errors.consent}</p>
+          <p role="alert" className="text-xs font-medium text-red-700">
+            {errors.consent}
+          </p>
         )}
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          <p
+            role="alert"
+            className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
             {error}
           </p>
         )}

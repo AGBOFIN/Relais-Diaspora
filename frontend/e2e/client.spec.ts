@@ -41,9 +41,7 @@ test.describe('Parcours client', () => {
     await page.getByRole('button', { name: 'Envoyer' }).click();
 
     // L'avertissement de masquage apparaît, le numéro non
-    await expect(
-      page.getByText(/coordonnées ne sont pas autorisées/i).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/coordonnées ne sont pas autorisées/i).first()).toBeVisible();
     await expect(page.getByText(/90 12 34 56/)).toHaveCount(0);
   });
 

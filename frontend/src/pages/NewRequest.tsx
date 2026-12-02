@@ -8,10 +8,14 @@ import { Input, Select, Textarea } from '../components/ui/Field';
 import type { RequestType } from '../lib/types';
 
 const TYPES: { value: RequestType; label: string; hint: string }[] = [
-  { value: 'course', label: 'Course', hint: 'Liste d\'articles, budget, lieu de livraison' },
+  { value: 'course', label: 'Course', hint: "Liste d'articles, budget, lieu de livraison" },
   { value: 'service', label: 'Service', hint: 'Plomberie, coiffure, soutien scolaire…' },
   { value: 'maison', label: 'Maison', hint: 'Garde, jardin, surveillance pendant absence' },
-  { value: 'construction', label: 'Construction', hint: 'Rénovation, maçonnerie, devis par jalons' },
+  {
+    value: 'construction',
+    label: 'Construction',
+    hint: 'Rénovation, maçonnerie, devis par jalons',
+  },
 ];
 
 export default function NewRequest() {
@@ -41,8 +45,13 @@ export default function NewRequest() {
   });
   const [error, setError] = useState('');
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }));
+  const set =
+    (k: keyof typeof form) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setForm((f) => ({
+        ...f,
+        [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value,
+      }));
 
   function buildDetails(): Record<string, unknown> {
     switch (type) {
@@ -68,7 +77,10 @@ export default function NewRequest() {
         return {
           period_start: form.period_start || undefined,
           period_end: form.period_end || undefined,
-          tasks: form.tasksText.split('\n').map((t) => t.trim()).filter(Boolean),
+          tasks: form.tasksText
+            .split('\n')
+            .map((t) => t.trim())
+            .filter(Boolean),
           report_with_photos: form.report_with_photos,
         };
       case 'construction':
@@ -108,7 +120,9 @@ export default function NewRequest() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/missions" className="text-sm font-semibold text-vert">← Retour</Link>
+        <Link to="/missions" className="text-sm font-semibold text-vert">
+          ← Retour
+        </Link>
         <h1 className="mt-1 font-display text-2xl font-bold text-encre">Nouvelle demande</h1>
         <p className="text-sm text-gris">Publiable en moins de 3 minutes.</p>
       </div>
@@ -122,7 +136,9 @@ export default function NewRequest() {
             aria-checked={type === t.value}
             onClick={() => setType(t.value)}
             className={`min-h-14 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${
-              type === t.value ? 'border-vert bg-vert/10 text-vert' : 'border-ligne bg-white text-gris'
+              type === t.value
+                ? 'border-vert bg-vert/10 text-vert'
+                : 'border-ligne bg-white text-gris'
             }`}
           >
             {t.label}
@@ -134,8 +150,21 @@ export default function NewRequest() {
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <p className="text-xs text-gris">{TYPES.find((t) => t.value === type)?.hint}</p>
 
-          <Input label="Titre" required minLength={3} maxLength={150} value={form.title} onChange={set('title')} placeholder="Ex. : Courses au marché de Bè" />
-          <Textarea label="Description" value={form.description} onChange={set('description')} placeholder="Précisez le contexte, les contraintes…" />
+          <Input
+            label="Titre"
+            required
+            minLength={3}
+            maxLength={150}
+            value={form.title}
+            onChange={set('title')}
+            placeholder="Ex. : Courses au marché de Bè"
+          />
+          <Textarea
+            label="Description"
+            value={form.description}
+            onChange={set('description')}
+            placeholder="Précisez le contexte, les contraintes…"
+          />
 
           {type === 'course' && (
             <>
@@ -146,7 +175,12 @@ export default function NewRequest() {
                 placeholder={'Riz 5 kg x1\nHuile x2\nTomate x1'}
               />
               <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.receipt_required} onChange={set('receipt_required')} className="h-5 w-5 accent-[#0B5D4B]" />
+                <input
+                  type="checkbox"
+                  checked={form.receipt_required}
+                  onChange={set('receipt_required')}
+                  className="h-5 w-5 accent-[#0B5D4B]"
+                />
                 Reçu d'achat obligatoire
               </label>
             </>
@@ -167,9 +201,19 @@ export default function NewRequest() {
                   { value: 'autre', label: 'Autre' },
                 ]}
               />
-              <Input label="Rendez-vous souhaité" type="datetime-local" value={form.appointment_at} onChange={set('appointment_at')} />
+              <Input
+                label="Rendez-vous souhaité"
+                type="datetime-local"
+                value={form.appointment_at}
+                onChange={set('appointment_at')}
+              />
               <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.report_expected} onChange={set('report_expected')} className="h-5 w-5 accent-[#0B5D4B]" />
+                <input
+                  type="checkbox"
+                  checked={form.report_expected}
+                  onChange={set('report_expected')}
+                  className="h-5 w-5 accent-[#0B5D4B]"
+                />
                 Compte rendu après intervention
               </label>
             </>
@@ -178,12 +222,32 @@ export default function NewRequest() {
           {type === 'maison' && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Début" type="date" value={form.period_start} onChange={set('period_start')} />
-                <Input label="Fin" type="date" value={form.period_end} onChange={set('period_end')} />
+                <Input
+                  label="Début"
+                  type="date"
+                  value={form.period_start}
+                  onChange={set('period_start')}
+                />
+                <Input
+                  label="Fin"
+                  type="date"
+                  value={form.period_end}
+                  onChange={set('period_end')}
+                />
               </div>
-              <Textarea label="Tâches (une par ligne)" value={form.tasksText} onChange={set('tasksText')} placeholder={'Arroser le jardin\nRelever le courrier'} />
+              <Textarea
+                label="Tâches (une par ligne)"
+                value={form.tasksText}
+                onChange={set('tasksText')}
+                placeholder={'Arroser le jardin\nRelever le courrier'}
+              />
               <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.report_with_photos} onChange={set('report_with_photos')} className="h-5 w-5 accent-[#0B5D4B]" />
+                <input
+                  type="checkbox"
+                  checked={form.report_with_photos}
+                  onChange={set('report_with_photos')}
+                  className="h-5 w-5 accent-[#0B5D4B]"
+                />
                 Rapport avec photos
               </label>
               <p className="rounded-xl bg-or/15 px-3 py-2 text-xs text-encre">
@@ -200,13 +264,25 @@ export default function NewRequest() {
                 onChange={set('milestonesText')}
                 placeholder={'Préparation | 40000\nPeinture | 60000'}
               />
-              <p className="text-xs text-gris">Les preuves photo datées seront exigées à chaque jalon.</p>
+              <p className="text-xs text-gris">
+                Les preuves photo datées seront exigées à chaque jalon.
+              </p>
             </>
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Lieu" value={form.location} onChange={set('location')} placeholder="Quartier, ville" />
-            <Input label="Délai souhaité" type="datetime-local" value={form.deadline_at} onChange={set('deadline_at')} />
+            <Input
+              label="Lieu"
+              value={form.location}
+              onChange={set('location')}
+              placeholder="Quartier, ville"
+            />
+            <Input
+              label="Délai souhaité"
+              type="datetime-local"
+              value={form.deadline_at}
+              onChange={set('deadline_at')}
+            />
           </div>
           <Input
             label="Budget plafond (FCFA)"
@@ -219,7 +295,12 @@ export default function NewRequest() {
           />
 
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{error}</p>
+            <p
+              role="alert"
+              className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+            >
+              {error}
+            </p>
           )}
 
           <Button type="submit" size="lg" loading={create.isPending}>

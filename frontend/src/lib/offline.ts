@@ -50,7 +50,9 @@ export async function listCachedMissions(): Promise<CachedMission[]> {
 }
 
 // ---- File d'attente hors connexion ----
-export async function enqueueAction(action: Omit<QueuedAction, 'id' | 'created_at' | 'attempts'>): Promise<void> {
+export async function enqueueAction(
+  action: Omit<QueuedAction, 'id' | 'created_at' | 'attempts'>,
+): Promise<void> {
   const store = await db();
   await store.put('queue', {
     ...action,

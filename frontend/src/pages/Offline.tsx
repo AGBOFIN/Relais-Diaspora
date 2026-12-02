@@ -9,9 +9,7 @@ export default function Offline() {
   const [cached, setCached] = useState<MissionDetail[]>([]);
 
   useEffect(() => {
-    void listCachedMissions().then((items) =>
-      setCached(items.map((i) => i.data as MissionDetail)),
-    );
+    void listCachedMissions().then((items) => setCached(items.map((i) => i.data as MissionDetail)));
   }, []);
 
   return (

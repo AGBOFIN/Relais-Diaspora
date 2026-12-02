@@ -34,8 +34,7 @@ export default tseslint.config(
         'error',
         {
           selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
-          message:
-            'dangerouslySetInnerHTML interdit : risque XSS (règle de sécurité du projet).',
+          message: 'dangerouslySetInnerHTML interdit : risque XSS (règle de sécurité du projet).',
         },
       ],
     },

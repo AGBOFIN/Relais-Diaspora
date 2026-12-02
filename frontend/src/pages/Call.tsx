@@ -87,7 +87,9 @@ export default function Call() {
           {phase === 'error' && 'Échec de la connexion'}
         </p>
         {error && (
-          <p role="alert" className="text-sm font-medium text-red-700">{error}</p>
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {error}
+          </p>
         )}
       </Card>
 

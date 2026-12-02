@@ -18,7 +18,12 @@ const FILTERS: { value: string; label: string }[] = [
 
 export default function RequestsMarket({ mine = false }: { mine?: boolean }) {
   const [type, setType] = useState('');
-  const { data: requests, isLoading, isError, refetch } = useRequests({
+  const {
+    data: requests,
+    isLoading,
+    isError,
+    refetch,
+  } = useRequests({
     ...(type ? { type } : {}),
     ...(mine ? { mine: true } : {}),
   });
@@ -50,7 +55,11 @@ export default function RequestsMarket({ mine = false }: { mine?: boolean }) {
       {requests?.length === 0 && (
         <EmptyState
           title="Aucune demande"
-          message={mine ? 'Vos demandes publiées apparaîtront ici.' : 'Revenez plus tard, de nouvelles demandes arrivent.'}
+          message={
+            mine
+              ? 'Vos demandes publiées apparaîtront ici.'
+              : 'Revenez plus tard, de nouvelles demandes arrivent.'
+          }
         />
       )}
 
@@ -72,7 +81,9 @@ export default function RequestsMarket({ mine = false }: { mine?: boolean }) {
                   </div>
                   <div className="shrink-0 text-right">
                     {r.budget_cap_xof != null && (
-                      <p className="text-sm font-semibold text-encre">max {formatXof(r.budget_cap_xof)}</p>
+                      <p className="text-sm font-semibold text-encre">
+                        max {formatXof(r.budget_cap_xof)}
+                      </p>
                     )}
                     <Tag tone="vert">Ouverte</Tag>
                   </div>

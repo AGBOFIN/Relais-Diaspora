@@ -15,21 +15,21 @@ npm run dev                 # http://localhost:5173
 
 Comptes de démonstration (MSW) :
 
-| Rôle | E-mail | Mot de passe | OTP |
-|---|---|---|---|
-| Client | `client@demo.test` | `Demo#2026` | `000000` |
-| Intervenant | `livreur@demo.test` | `Demo#2026` | `000000` |
-| Responsable | `responsable@demo.test` | `Demo#2026` | `000000` |
-| Administrateur | `admin@demo.test` | `Demo#2026` | `000000` |
+| Rôle           | E-mail                  | Mot de passe | OTP      |
+| -------------- | ----------------------- | ------------ | -------- |
+| Client         | `client@demo.test`      | `Demo#2026`  | `000000` |
+| Intervenant    | `livreur@demo.test`     | `Demo#2026`  | `000000` |
+| Responsable    | `responsable@demo.test` | `Demo#2026`  | `000000` |
+| Administrateur | `admin@demo.test`       | `Demo#2026`  | `000000` |
 
 ## Variables d'environnement
 
-| Variable | Rôle |
-|---|---|
-| `VITE_API_URL` | Base de l'API (vide = même origine via proxy Vite/Nginx) |
-| `VITE_USE_MSW` | `true` = API simulée par MSW (défaut dev) |
-| `VITE_REVERB_*` | Connexion temps réel (Laravel Echo / Reverb) — vide = désactivé |
-| `VITE_LIVEKIT_URL` | URL du serveur LiveKit pour l'appel audio |
+| Variable           | Rôle                                                            |
+| ------------------ | --------------------------------------------------------------- |
+| `VITE_API_URL`     | Base de l'API (vide = même origine via proxy Vite/Nginx)        |
+| `VITE_USE_MSW`     | `true` = API simulée par MSW (défaut dev)                       |
+| `VITE_REVERB_*`    | Connexion temps réel (Laravel Echo / Reverb) — vide = désactivé |
+| `VITE_LIVEKIT_URL` | URL du serveur LiveKit pour l'appel audio                       |
 
 Pour brancher la vraie API : renseigner `VITE_API_URL` et `VITE_USE_MSW=false`.
 Le contrat est `openapi.yaml` à la racine ; régénérer les types :
@@ -37,13 +37,13 @@ Le contrat est `openapi.yaml` à la racine ; régénérer les types :
 
 ## Scripts
 
-| Commande | Rôle |
-|---|---|
-| `npm run dev` | Serveur de dev Vite |
-| `npm run build` | `tsc --noEmit` + build de production (PWA incluse) |
-| `npm run lint` | ESLint |
-| `npm run test` | Vitest + Testing Library |
-| `npm run test:e2e` | Playwright (mobile + desktop) |
+| Commande            | Rôle                                               |
+| ------------------- | -------------------------------------------------- |
+| `npm run dev`       | Serveur de dev Vite                                |
+| `npm run build`     | `tsc --noEmit` + build de production (PWA incluse) |
+| `npm run lint`      | ESLint                                             |
+| `npm run test`      | Vitest + Testing Library                           |
+| `npm run test:e2e`  | Playwright (mobile + desktop)                      |
 | `npm run api:types` | Génère `src/api/schema.d.ts` depuis `openapi.yaml` |
 
 ## Architecture (décisions)

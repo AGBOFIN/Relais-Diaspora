@@ -13,10 +13,7 @@ export function Layout({ items }: { items: NavItem[] }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col sm:max-w-2xl">
       <header className="sticky top-0 z-40 border-b border-ligne bg-creme/95 backdrop-blur">
         <div className="flex h-14 items-center justify-between px-4">
-          <Logo />
-          <span className="font-display text-sm font-bold tracking-tight text-vert">
-            Relais Diaspora
-          </span>
+          <Logo size={48} />
         </div>
       </header>
       <main id="contenu" className="flex-1 px-4 pb-28 pt-5">
@@ -58,8 +55,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         <Logo size={56} />
         <h1 className="font-display text-2xl font-bold text-encre">Relais Diaspora</h1>
         <p className="text-sm text-gris">
-          Des courses et services au pays, suivis et payés depuis l'étranger — sans jamais
-          échanger de contacts.
+          Des courses et services au pays, suivis et payés depuis l'étranger — sans jamais échanger
+          de contacts.
         </p>
       </div>
       {children}
