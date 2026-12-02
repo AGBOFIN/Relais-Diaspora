@@ -60,5 +60,10 @@
     "msw@2.12.4": true,
     "@tailwindcss/oxide@4.1.14": true,
     "esbuild@0.25.12": true
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }
