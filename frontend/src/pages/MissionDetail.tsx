@@ -20,6 +20,7 @@ import { Card, Tag } from '../components/ui/Card';
 import { Stepper, type Step } from '../components/ui/Stepper';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/States';
+import { IconPin } from '../components/ui/icons';
 import { Input, Select } from '../components/ui/Field';
 import { formatXof, formatDateTime } from '../lib/format';
 import { requestTypeLabel } from './MissionsHome';
@@ -37,7 +38,10 @@ const PAYMENT_LABEL: Record<PaymentState, string> = {
   rembourse: 'Remboursé',
 };
 
-function stepsFromMission(status: MissionStatus, steps: { kind: string; created_at: string }[]): Step[] {
+function stepsFromMission(
+  status: MissionStatus,
+  steps: { kind: string; created_at: string }[],
+): Step[] {
   const order: { key: string; label: string; kinds: string[] }[] = [
     { key: 'attribuee', label: 'Attribuée', kinds: ['published', 'attributed'] },
     { key: 'en_cours', label: 'En cours', kinds: ['in_progress'] },
@@ -52,7 +56,9 @@ function stepsFromMission(status: MissionStatus, steps: { kind: string; created_
     const done =
       o.key === 'attribuee'
         ? true
-        : currentIndex > i || matching.length > 0 || (status === 'annulee' || status === 'litige') && i <= currentIndex;
+        : currentIndex > i ||
+          matching.length > 0 ||
+          ((status === 'annulee' || status === 'litige') && i <= currentIndex);
     const at = matching[0]?.created_at;
     return {
       key: o.key,
@@ -96,11 +102,16 @@ export default function MissionDetail() {
     [mission],
   );
 
-  const { data: delivery } = useDeliveryCode(id ?? '', !!mission && isClient && mission.status === 'en_route');
+  const { data: delivery } = useDeliveryCode(
+    id ?? '',
+    !!mission && isClient && mission.status === 'en_route',
+  );
 
   if (isLoading) return <SkeletonList rows={6} />;
   if (isError || !mission)
-    return <ErrorState message="Mission introuvable ou accès refusé." onRetry={() => void refetch()} />;
+    return (
+      <ErrorState message="Mission introuvable ou accès refusé." onRetry={() => void refetch()} />
+    );
 
   async function sendChat() {
     if (!draft.trim()) return;
@@ -133,7 +144,9 @@ export default function MissionDetail() {
             loading={confirmPayment.isPending}
             disabled={otp.length !== 6}
             onClick={() =>
-              confirmPayment.mutate(otp, { onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur') })
+              confirmPayment.mutate(otp, {
+                onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+              })
             }
           >
             Confirmer le versement · {formatXof(payment.amount_xof)}
@@ -164,7 +177,7 @@ export default function MissionDetail() {
         </p>
         {mission.address && (
           <p className="mt-1 rounded-xl bg-or/15 px-3 py-2 text-sm font-medium text-encre">
-            📍 Adresse : {mission.address}
+            <IconPin className="mr-1 inline h-4 w-4 align-[-2px]" /> Adresse : {mission.address}
           </p>
         )}
       </div>
@@ -228,7 +241,9 @@ export default function MissionDetail() {
           <p className="my-2 font-display text-3xl font-bold tracking-widest text-vert">
             {delivery.code}
           </p>
-          <p className="text-xs text-gris">Usage unique · expire {formatDateTime(delivery.expires_at)}</p>
+          <p className="text-xs text-gris">
+            Usage unique · expire {formatDateTime(delivery.expires_at)}
+          </p>
         </Card>
       )}
 
@@ -258,13 +273,19 @@ export default function MissionDetail() {
               className="flex-1"
             />
             <div className="flex items-end">
-              <Button type="submit" loading={verifyCode.isPending} disabled={deliveryCode.length < 4}>
+              <Button
+                type="submit"
+                loading={verifyCode.isPending}
+                disabled={deliveryCode.length < 4}
+              >
                 Valider
               </Button>
             </div>
           </form>
           {codeError && (
-            <p role="alert" className="mt-2 text-sm font-medium text-red-700">{codeError}</p>
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+              {codeError}
+            </p>
           )}
         </Card>
       )}
@@ -418,7 +439,9 @@ export default function MissionDetail() {
           </Button>
         </form>
         {chatError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-red-700">{chatError}</p>
+          <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+            {chatError}
+          </p>
         )}
       </Card>
 
