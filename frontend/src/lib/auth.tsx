@@ -2,13 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { api } from './api';
-import { getSession, getUser, setSession, subscribeSession } from './session';
+import { getSession, setSession, subscribeSession } from './session';
 import type { AuthChallenge, Session, User } from './types';
 
 interface AuthContextValue {
@@ -35,8 +34,9 @@ export interface RegisterInput {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [, force] = useState(0);
-  useEffect(() => subscribeSession(() => force((n) => n + 1)), []);
+  // useSyncExternalStore : la session (module-level) notifie React à chaque
+  // setSession → user/isAuthenticated restent toujours à jour.
+  const session = useSyncExternalStore(subscribeSession, getSession, getSession);
 
   const login = useCallback(async (email: string, password: string) => {
     return api<AuthChallenge>('/auth/login', {
@@ -82,8 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      user: getUser(),
-      isAuthenticated: !!getSession(),
+      user: session?.user ?? null,
+      isAuthenticated: !!session,
       login,
       register,
       verifyOtp,
@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refreshUser,
     }),
-    [login, register, verifyOtp, resendOtp, logout, refreshUser],
+    [session, login, register, verifyOtp, resendOtp, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
