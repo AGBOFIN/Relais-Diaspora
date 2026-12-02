@@ -55,8 +55,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const data: unknown = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
-    const message =
-      (data as { message?: string } | null)?.message ?? `Erreur ${response.status}`;
+    const message = (data as { message?: string } | null)?.message ?? `Erreur ${response.status}`;
     throw new ApiError(response.status, message, data);
   }
   return data as T;

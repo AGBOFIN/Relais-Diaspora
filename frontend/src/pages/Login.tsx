@@ -146,7 +146,8 @@ export function OtpStep({
       <h2 className="font-display text-xl font-bold text-encre">Vérification</h2>
       <p className="text-sm text-gris">
         Un code à 6 chiffres a été envoyé à <strong>{challenge.otp_sent_to_hint}</strong>. En démo,
-        le code est <code className="rounded bg-ligne px-1">{challenge.simulated_code ?? '000000'}</code>.
+        le code est{' '}
+        <code className="rounded bg-ligne px-1">{challenge.simulated_code ?? '000000'}</code>.
       </p>
       <form
         onSubmit={(e) => {

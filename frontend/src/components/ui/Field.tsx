@@ -1,4 +1,10 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import {
+  forwardRef,
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react';
 
 const base =
   'w-full rounded-xl border border-ligne bg-white px-4 py-3 text-encre placeholder:text-gris/50 disabled:bg-creme disabled:text-gris';

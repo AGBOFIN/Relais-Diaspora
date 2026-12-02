@@ -39,7 +39,13 @@ function Demo() {
           <Input label="Avec erreur" error="Ce champ est requis" defaultValue="x" />
           <Input label="Avec aide" hint="Information complémentaire" />
           <Textarea label="Zone de texte" />
-          <Select label="Choix" options={[{ value: 'a', label: 'Option A' }, { value: 'b', label: 'Option B' }]} />
+          <Select
+            label="Choix"
+            options={[
+              { value: 'a', label: 'Option A' },
+              { value: 'b', label: 'Option B' },
+            ]}
+          />
           <OtpInput onComplete={setOtp} />
           {otp && <p className="text-sm">OTP reçu : {otp}</p>}
         </div>
@@ -75,17 +81,27 @@ function Demo() {
         <h2 className="mb-3 font-display font-bold">États</h2>
         <div className="flex flex-col gap-3">
           <SkeletonList rows={2} />
-          <div className="h-4"><Skeleton className="h-4 w-1/2" /></div>
+          <div className="h-4">
+            <Skeleton className="h-4 w-1/2" />
+          </div>
           <EmptyState title="Aucune donnée" message="État vide de démonstration." />
           <ErrorState message="Erreur réseau simulée." />
         </div>
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => toast('Information', 'info')}>Toast info</Button>
-        <Button variant="secondary" onClick={() => toast('Succès !', 'success')}>Toast succès</Button>
-        <Button variant="secondary" onClick={() => toast('Erreur !', 'error')}>Toast erreur</Button>
-        <Button variant="secondary" onClick={() => setModal(true)}>Ouvrir modale</Button>
+        <Button variant="secondary" onClick={() => toast('Information', 'info')}>
+          Toast info
+        </Button>
+        <Button variant="secondary" onClick={() => toast('Succès !', 'success')}>
+          Toast succès
+        </Button>
+        <Button variant="secondary" onClick={() => toast('Erreur !', 'error')}>
+          Toast erreur
+        </Button>
+        <Button variant="secondary" onClick={() => setModal(true)}>
+          Ouvrir modale
+        </Button>
       </div>
 
       <Modal open={modal} title="Modale" onClose={() => setModal(false)}>

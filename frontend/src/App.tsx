@@ -105,13 +105,48 @@ function AppRoutes() {
         >
           <Route path="/app" element={<RedirectByRole />} />
           <Route path="/missions" element={<MissionsHome />} />
-          <Route path="/missions/nouvelle" element={<RequireAuth roles={['client']}><NewRequest /></RequireAuth>} />
+          <Route
+            path="/missions/nouvelle"
+            element={
+              <RequireAuth roles={['client']}>
+                <NewRequest />
+              </RequireAuth>
+            }
+          />
           <Route path="/missions/:id" element={<MissionDetail />} />
           <Route path="/missions/:id/appel" element={<Call />} />
-          <Route path="/demandes" element={<RequireAuth roles={['provider']}><RequestsMarket /></RequireAuth>} />
-          <Route path="/demandes/:id/offres" element={<RequireAuth roles={['client', 'provider']}><RequestOffers /></RequireAuth>} />
-          <Route path="/intervenant" element={<RequireAuth roles={['provider']}><ProviderHome /></RequireAuth>} />
-          <Route path="/gestion" element={<RequireAuth roles={['manager', 'admin']}><Backoffice /></RequireAuth>} />
+          <Route
+            path="/demandes"
+            element={
+              <RequireAuth roles={['provider']}>
+                <RequestsMarket />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/demandes/:id/offres"
+            element={
+              <RequireAuth roles={['client', 'provider']}>
+                <RequestOffers />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/intervenant"
+            element={
+              <RequireAuth roles={['provider']}>
+                <ProviderHome />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/gestion"
+            element={
+              <RequireAuth roles={['manager', 'admin']}>
+                <Backoffice />
+              </RequireAuth>
+            }
+          />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

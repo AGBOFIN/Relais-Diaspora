@@ -62,10 +62,10 @@ describe('API simulée (MSW)', () => {
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);
     const missionId = missions.data[0]!.id;
 
-    const msg = await api<{ masked: boolean; body: string }>(
-      `/missions/${missionId}/messages`,
-      { method: 'POST', body: { body: 'Mon numéro est +228 90 12 34 56' } },
-    );
+    const msg = await api<{ masked: boolean; body: string }>(`/missions/${missionId}/messages`, {
+      method: 'POST',
+      body: { body: 'Mon numéro est +228 90 12 34 56' },
+    });
     expect(msg.masked).toBe(true);
     expect(msg.body).toContain('coordonnées ne sont pas autorisées');
     expect(msg.body).not.toContain('90 12 34 56');
@@ -75,10 +75,10 @@ describe('API simulée (MSW)', () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);
     const missionId = missions.data[0]!.id;
-    const msg = await api<{ masked: boolean; body: string }>(
-      `/missions/${missionId}/messages`,
-      { method: 'POST', body: { body: 'Bonjour, le marché est-il accessible ?' } },
-    );
+    const msg = await api<{ masked: boolean; body: string }>(`/missions/${missionId}/messages`, {
+      method: 'POST',
+      body: { body: 'Bonjour, le marché est-il accessible ?' },
+    });
     expect(msg.masked).toBe(false);
     expect(msg.body).toContain('marché');
   });

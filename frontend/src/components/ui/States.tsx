@@ -27,7 +27,10 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl bg-red-50 px-6 py-8 text-center">
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-2xl bg-red-50 px-6 py-8 text-center"
+    >
       <p className="font-semibold text-red-800">{message}</p>
       {onRetry && (
         <button
