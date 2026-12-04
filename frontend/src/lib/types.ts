@@ -109,10 +109,19 @@ export interface Mission {
   created_at: string;
 }
 
+export interface Review {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  author_pseudonym: string;
+  created_at: string;
+}
+
 export interface MissionDetail extends Mission {
   steps: MissionStep[];
   proofs: Proof[];
   payment_state?: PaymentState | null;
+  review?: Review | null;
 }
 
 export type PaymentState =

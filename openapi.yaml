@@ -371,7 +371,11 @@ paths:
                 rating: { type: integer, minimum: 1, maximum: 5 }
                 comment: { type: string, maxLength: 1000 }
       responses:
-        '201': { description: Avis enregistré }
+        '201':
+          description: Avis enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
         '409': { description: Mission non clôturée ou avis déjà donné }
 
   /missions/{id}/messages:
@@ -888,6 +892,16 @@ components:
               type: array
               items: { $ref: '#/components/schemas/Proof' }
             payment_state: { $ref: '#/components/schemas/PaymentState', nullable: true }
+            review: { $ref: '#/components/schemas/Review', nullable: true }
+
+    Review:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 1000, nullable: true }
+        author_pseudonym: { type: string, description: Jamais email/téléphone }
+        created_at: { type: string, format: date-time }
 
     Payment:
       type: object

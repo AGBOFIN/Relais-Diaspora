@@ -156,6 +156,46 @@ describe('API simulée (MSW)', () => {
     });
   });
 
+  it('avis : dépôt après clôture, visible dans la mission, un seul avis', async () => {
+    // L'intervenant mène la mission seedée jusqu'à confirmee.
+    await loginAs('livreur@demo.test');
+    const providerMissions = await api<{ data: { id: string }[] }>(`/missions?role=provider`);
+    const missionId = providerMissions.data[0]!.id;
+    await api(`/missions/${missionId}/steps`, {
+      method: 'POST',
+      body: { kind: 'delivered' },
+    });
+    await api(`/missions/${missionId}/steps`, {
+      method: 'POST',
+      body: { kind: 'confirmed' },
+    });
+
+    // Le client dépose un avis.
+    await loginAs('client@demo.test');
+    const review = await api<{ rating: number; author_pseudonym: string }>(
+      `/missions/${missionId}/review`,
+      { method: 'POST', body: { rating: 4, comment: 'Bon travail.' } },
+    );
+    expect(review.rating).toBe(4);
+    expect(review.author_pseudonym).toBe('Afi');
+
+    // L'avis est exposé dans le détail de la mission.
+    const detail = await api<{ review?: { rating: number; comment?: string | null } | null }>(
+      `/missions/${missionId}`,
+    );
+    expect(detail.review?.rating).toBe(4);
+    expect(detail.review?.comment).toBe('Bon travail.');
+
+    // Un seul avis par mission.
+    await expect(
+      api(`/missions/${missionId}/review`, { method: 'POST', body: { rating: 5 } }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // La note moyenne de l'intervenant remonte via /auth/me.
+    const session = await loginAs('livreur@demo.test');
+    expect(session.user).toMatchObject({ rating_avg: 4.5 });
+  });
+
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);

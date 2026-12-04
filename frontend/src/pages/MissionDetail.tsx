@@ -355,8 +355,25 @@ export default function MissionDetail() {
         </Card>
       )}
 
+      {/* Avis déposé */}
+      {mission.review && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Avis</h2>
+          <p className="text-lg text-vert" aria-label={`Note : ${mission.review.rating} sur 5`}>
+            {'★'.repeat(mission.review.rating)}
+            <span className="text-ligne">{'★'.repeat(5 - mission.review.rating)}</span>
+          </p>
+          {mission.review.comment && (
+            <p className="mt-1 text-sm text-encre">« {mission.review.comment} »</p>
+          )}
+          <p className="mt-2 text-xs text-gris">
+            {mission.review.author_pseudonym} · {formatDateTime(mission.review.created_at)}
+          </p>
+        </Card>
+      )}
+
       {/* Avis */}
-      {isClient && mission.status === 'confirmee' && (
+      {isClient && mission.status === 'confirmee' && !mission.review && (
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Votre avis</h2>
           <form

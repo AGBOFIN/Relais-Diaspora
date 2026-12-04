@@ -904,7 +904,9 @@ export interface paths {
           headers: {
             [name: string]: unknown;
           };
-          content?: never;
+          content: {
+            'application/json': components['schemas']['Review'];
+          };
         };
         /** @description Mission non clôturée ou avis déjà donné */
         409: {
@@ -1855,6 +1857,17 @@ export interface components {
       steps?: components['schemas']['MissionStep'][];
       proofs?: components['schemas']['Proof'][];
       payment_state?: components['schemas']['PaymentState'];
+      review?: components['schemas']['Review'];
+    };
+    Review: {
+      /** Format: uuid */
+      id?: string;
+      rating?: number;
+      comment?: string | null;
+      /** @description Jamais email/téléphone */
+      author_pseudonym?: string;
+      /** Format: date-time */
+      created_at?: string;
     };
     Payment: {
       /** Format: uuid */
