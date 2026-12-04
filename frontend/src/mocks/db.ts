@@ -287,6 +287,87 @@ function seed(): void {
   db.payments.set(payment.id, payment);
   db.deliveryCodes.set(mission.id, { code: 'RD-4821', used: false });
 
+  // --- Mission terminée avec avis (illustre l'affichage des notes) ---
+  const reqTermine: Request & { client_id: string } = {
+    id: uuid(106),
+    client_id: client.id,
+    type: 'course',
+    title: 'Courses pharmacie (terminée)',
+    description: 'Achat de médicaments sur ordonnance.',
+    budget_cap_xof: 10000,
+    location: 'Pharmacie du centre, Lomé',
+    deadline_at: iso(-60 * 24 * 4),
+    status: 'confirmed',
+    details: { items: [{ label: 'Ordonnance', quantity: 1 }], receipt_required: true },
+    client_pseudonym: client.pseudonym,
+    created_at: iso(-60 * 24 * 6),
+  };
+  db.requests.set(reqTermine.id, reqTermine);
+
+  const missionDone: StoredMission = {
+    id: uuid(302),
+    request_id: reqTermine.id,
+    client_id: client.id,
+    provider_id: livreur.id,
+    status: 'confirmee',
+    title: reqTermine.title,
+    type: 'course',
+    price_xof: 9000,
+    counterparty_pseudonym: 'Kofi',
+    my_role: 'client',
+    request: reqTermine,
+    steps: [
+      {
+        id: uuid(411),
+        kind: 'published',
+        note: 'Demande publiée',
+        created_at: iso(-60 * 24 * 6),
+      },
+      {
+        id: uuid(412),
+        kind: 'attributed',
+        note: 'Offre de Kofi acceptée',
+        created_at: iso(-60 * 24 * 6 + 60),
+      },
+      {
+        id: uuid(413),
+        kind: 'delivered',
+        note: 'Code de remise validé',
+        created_at: iso(-60 * 24 * 5),
+      },
+      {
+        id: uuid(414),
+        kind: 'confirmed',
+        note: 'Mission confirmée par le client',
+        created_at: iso(-60 * 24 * 4),
+      },
+    ],
+    proofs: [],
+    created_at: iso(-60 * 24 * 6),
+  };
+  db.missions.set(missionDone.id, missionDone);
+  db.messages.set(missionDone.id, []);
+  db.payments.set(uuid(602), {
+    id: uuid(602),
+    mission_id: missionDone.id,
+    amount_xof: 9000,
+    state: 'cloture',
+    reference: 'PAY-DEMO-002',
+    created_at: iso(-60 * 24 * 6 + 120),
+    timeline: [
+      { state: 'initie', at: iso(-60 * 24 * 6 + 120) },
+      { state: 'cloture', at: iso(-60 * 24 * 4) },
+    ],
+  });
+  db.reviews.push({
+    id: uuid(1001),
+    mission_id: missionDone.id,
+    author_id: client.id,
+    rating: 5,
+    comment: 'Très ponctuel, achats conformes au reçu.',
+    created_at: iso(-30),
+  });
+
   // --- Profil intervenant en attente (pour le back-office) ---
   db.providerProfiles.set(uuid(701), {
     id: uuid(701),

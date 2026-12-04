@@ -28,7 +28,28 @@ function userFromRequest(request: Request): StoredUser | null {
 
 function publicUser(u: StoredUser) {
   // Règle n°1 : jamais email ni téléphone exposés.
-  return { id: u.id, pseudonym: u.pseudonym, role: u.role, status: u.status };
+  return {
+    id: u.id,
+    pseudonym: u.pseudonym,
+    role: u.role,
+    status: u.status,
+    rating_avg: u.role === 'provider' ? ratingForProvider(u.id) : null,
+  };
+}
+
+// Note moyenne d'un intervenant : moyenne des avis sur ses missions.
+function ratingForProvider(providerId: string): number | null {
+  const missionIds = new Set(
+    [...db.missions.values()].filter((m) => m.provider_id === providerId).map((m) => m.id),
+  );
+  const ratings = db.reviews.filter((r) => missionIds.has(r.mission_id)).map((r) => r.rating);
+  if (!ratings.length) return null;
+  return Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10;
+}
+
+function ratingForPseudonym(pseudonym: string): number | null {
+  const provider = [...db.users.values()].find((u) => u.pseudonym === pseudonym);
+  return provider ? ratingForProvider(provider.id) : null;
 }
 
 function json(data: JsonBodyType, status = 200) {
@@ -249,7 +270,12 @@ export const handlers = [
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const offers = db.offers.filter((o) => o.request_id === params.id);
-    return json({ data: offers });
+    return json({
+      data: offers.map((o) => ({
+        ...o,
+        provider_rating: ratingForPseudonym(o.provider_pseudonym),
+      })),
+    });
   }),
 
   http.post(`${API}/requests/:id/offers`, async ({ request, params }) => {
@@ -276,7 +302,7 @@ export const handlers = [
       id: uuid(),
       request_id: String(params.id),
       provider_pseudonym: user.pseudonym,
-      provider_rating: 4.5,
+      provider_rating: ratingForPseudonym(user.pseudonym),
       price_xof: body.price_xof,
       delay_hours: body.delay_hours,
       status: 'proposed',
@@ -390,6 +416,7 @@ export const handlers = [
 
     const isClient = m.client_id === user.id;
     const payment = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    const review = db.reviews.find((r) => r.mission_id === m.id);
     const { client_id: _c, provider_id: _p, request: _r, ...rest } = m;
     return json({
       ...rest,
@@ -398,6 +425,15 @@ export const handlers = [
         : (db.users.get(m.client_id)?.pseudonym ?? ''),
       my_role: isClient ? 'client' : 'provider',
       payment_state: payment?.state ?? null,
+      review: review
+        ? {
+            id: review.id,
+            rating: review.rating,
+            comment: review.comment,
+            author_pseudonym: db.users.get(review.author_id)?.pseudonym ?? '',
+            created_at: review.created_at,
+          }
+        : null,
     });
   }),
 
@@ -539,7 +575,16 @@ export const handlers = [
       created_at: new Date().toISOString(),
     };
     db.reviews.push(review);
-    return json(review, 201);
+    return json(
+      {
+        id: review.id,
+        rating: review.rating,
+        comment: review.comment,
+        author_pseudonym: user.pseudonym,
+        created_at: review.created_at,
+      },
+      201,
+    );
   }),
 
   // ===== MESSAGES =====
@@ -753,7 +798,7 @@ export const handlers = [
     const profile = [...db.providerProfiles.values()].find((p) => p.user_id === user.id);
     if (!profile) return json({ message: 'Pas de profil intervenant.' }, 404);
     const { user_id: _u, decision: _d, ...rest } = profile;
-    return json(rest);
+    return json({ ...rest, rating_avg: ratingForProvider(user.id) });
   }),
 
   // ===== BACK-OFFICE =====
@@ -762,7 +807,9 @@ export const handlers = [
     if (!user || !['manager', 'admin'].includes(user.role))
       return forbidden('Rôle responsable requis.');
     return json({
-      data: [...db.providerProfiles.values()].filter((p) => p.status === 'pending'),
+      data: [...db.providerProfiles.values()]
+        .filter((p) => p.status === 'pending')
+        .map((p) => ({ ...p, rating_avg: ratingForProvider(p.user_id) })),
     });
   }),
 
