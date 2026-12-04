@@ -1,0 +1,36 @@
+<?php
+
+use App\Modules\Requests\Presentation\Http\Controllers\MissionController;
+use App\Modules\Requests\Presentation\Http\Controllers\OfferController;
+use App\Modules\Requests\Presentation\Http\Controllers\RequestController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Module Requests — routes /api/v1 (préfixe v1 posé dans routes/api.php)
+|--------------------------------------------------------------------------
+| Contrat : openapi.yaml (fichier à la racine, fait foi).
+|
+| {serviceRequest} est le nom du paramètre de route pour éviter la
+| collision avec Illuminate\Http\Request dans les contrôleurs.
+*/
+
+Route::middleware('auth:sanctum')->group(function () {
+    // Demandes : liste filtrée, publication (client), détail.
+    Route::get('/requests', [RequestController::class, 'index']);
+    Route::post('/requests', [RequestController::class, 'store']);
+    Route::get('/requests/{serviceRequest}', [RequestController::class, 'show']);
+
+    // Offres : lecture selon la visibilité de la demande ; proposition
+    // réservée aux intervenants VALIDÉS (role + provider.validated).
+    Route::get('/requests/{serviceRequest}/offers', [OfferController::class, 'index']);
+    Route::post('/requests/{serviceRequest}/offers', [OfferController::class, 'store'])
+        ->middleware(['role:provider', 'provider.validated']);
+
+    // Choix d'une offre → mission « attribuée » (propriétaire, policy).
+    Route::post('/requests/{serviceRequest}/choose-offer', [OfferController::class, 'choose']);
+
+    // Missions : liste « mes missions » + détail (frise, preuves…).
+    Route::get('/missions', [MissionController::class, 'index']);
+    Route::get('/missions/{mission}', [MissionController::class, 'show']);
+});

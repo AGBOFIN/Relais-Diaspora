@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Disque strictement privé (pièces d'identité fictives, preuves…) :
+        // serve=false → aucune URL publique, même signée, ne peut être générée.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
