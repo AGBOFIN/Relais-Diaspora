@@ -415,7 +415,10 @@ export const handlers = [
       return forbidden('Vous ne participez pas à cette mission.');
 
     const isClient = m.client_id === user.id;
-    const payment = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    const missionPayments = [...db.payments.values()].filter((p) => p.mission_id === m.id);
+    const payment =
+      missionPayments.find((p) => !['cloture', 'rembourse'].includes(p.state)) ??
+      missionPayments.at(-1);
     const review = db.reviews.find((r) => r.mission_id === m.id);
     const { client_id: _c, provider_id: _p, request: _r, ...rest } = m;
     return json({
@@ -434,6 +437,7 @@ export const handlers = [
             created_at: review.created_at,
           }
         : null,
+      milestones: m.request.details?.milestones ?? null,
     });
   }),
 
@@ -662,20 +666,79 @@ export const handlers = [
     if (!idem) return json({ message: 'En-tête Idempotency-Key requis.' }, 422);
     if (db.idempotency.has(idem)) return json(db.idempotency.get(idem) as JsonBodyType, 201);
 
-    const body = (await request.json()) as { mission_id: string };
+    const body = (await request.json()) as { mission_id: string; milestone_index?: number };
     const m = db.missions.get(body.mission_id);
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
     if (m.client_id !== user.id) return forbidden('Seul le client paie.');
-    if (m.status !== 'attribuee' && m.status !== 'en_cours' && m.status !== 'preuve_deposee')
-      return json({ message: "La mission n'est pas payable dans cet état." }, 409);
 
-    const existing = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    const milestones = m.request.details?.milestones ?? [];
+    const hasMilestones = milestones.length > 0;
+    const payableStates = hasMilestones
+      ? ['attribuee', 'en_cours', 'preuve_deposee', 'en_route', 'livree']
+      : ['attribuee', 'en_cours', 'preuve_deposee'];
+    if (!payableStates.includes(m.status)) {
+      return json({ message: "La mission n'est pas payable dans cet état." }, 409);
+    }
+
+    const missionPayments = [...db.payments.values()].filter((p) => p.mission_id === m.id);
+
+    if (hasMilestones) {
+      // Paiement par jalon : index requis, dans l'ordre, un seul paiement par jalon.
+      const idx = body.milestone_index;
+      if (
+        idx === undefined ||
+        idx === null ||
+        !Number.isInteger(idx) ||
+        idx < 0 ||
+        idx >= milestones.length
+      ) {
+        return validation({
+          milestone_index: [`Index de jalon requis (0 à ${milestones.length - 1}).`],
+        });
+      }
+      if (missionPayments.some((p) => p.milestone_index === idx)) {
+        return json({ message: 'Ce jalon est déjà payé ou en cours de paiement.' }, 409);
+      }
+      // Séquentiel : tous les jalons précédents doivent être clôturés.
+      for (let i = 0; i < idx; i++) {
+        const prev = missionPayments.find((p) => p.milestone_index === i);
+        if (!prev || prev.state !== 'cloture') {
+          return json(
+            { message: `Le jalon « ${milestones[i]!.label} » doit être clôturé avant.` },
+            409,
+          );
+        }
+      }
+      const milestone = milestones[idx]!;
+      const payment = {
+        id: uuid(),
+        mission_id: m.id,
+        amount_xof: milestone.amount_xof,
+        milestone_index: idx,
+        milestone_label: milestone.label,
+        state: 'sequestre' as PaymentState,
+        reference: `PAY-${Date.now().toString(36).toUpperCase()}`,
+        created_at: new Date().toISOString(),
+        timeline: [
+          { state: 'initie', at: new Date().toISOString() },
+          { state: 'sequestre', at: new Date().toISOString() },
+        ],
+      };
+      db.payments.set(payment.id, payment);
+      db.idempotency.set(idem, payment);
+      return json(payment, 201);
+    }
+
+    // Mission classique : un seul paiement global.
+    const existing = missionPayments[0];
     if (existing) return json(existing, 201);
 
     const payment = {
       id: uuid(),
       mission_id: m.id,
       amount_xof: m.price_xof ?? 0,
+      milestone_index: null,
+      milestone_label: null,
       state: 'sequestre' as PaymentState,
       reference: `PAY-${Date.now().toString(36).toUpperCase()}`,
       created_at: new Date().toISOString(),
@@ -694,9 +757,11 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const url = new URL(request.url);
     const missionId = url.searchParams.get('mission_id');
-    const payment = [...db.payments.values()].find((p) => p.mission_id === missionId);
-    if (!payment) return json({ message: 'Aucun paiement pour cette mission.' }, 404);
-    const m = db.missions.get(payment.mission_id);
+    const payments = [...db.payments.values()]
+      .filter((p) => p.mission_id === missionId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    if (!payments.length) return json({ message: 'Aucun paiement pour cette mission.' }, 404);
+    const m = db.missions.get(payments[0]!.mission_id);
     if (
       m &&
       m.client_id !== user.id &&
@@ -704,7 +769,7 @@ export const handlers = [
       !['manager', 'admin'].includes(user.role)
     )
       return forbidden('Paiement réservé aux participants.');
-    return json(payment);
+    return json({ data: payments });
   }),
 
   http.post(`${API}/payments/:id/confirm`, async ({ request, params }) => {
@@ -730,7 +795,11 @@ export const handlers = [
       // Intervenant confirme la réception → clôturé.
       payment.state = 'cloture';
       payment.timeline?.push({ state: 'cloture', at: new Date().toISOString() });
-      m.status = 'confirmee';
+      // En construction, la mission n'est « confirmée » qu'après le dernier jalon.
+      const milestones = m.request.details?.milestones ?? [];
+      const isLastMilestone =
+        payment.milestone_index == null || payment.milestone_index >= milestones.length - 1;
+      if (isLastMilestone || milestones.length === 0) m.status = 'confirmee';
     } else {
       return json({ message: `Transition impossible depuis l'état « ${payment.state} ».` }, 422);
     }
