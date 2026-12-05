@@ -123,6 +123,7 @@ export interface MissionDetail extends Mission {
   payment_state?: PaymentState | null;
   review?: Review | null;
   milestones?: { label: string; amount_xof: number }[] | null;
+  request?: Request | null;
 }
 
 export type PaymentState =
@@ -187,6 +188,36 @@ export interface Alert {
   decision: string;
   status: 'open' | 'handled';
   created_at: string;
+}
+
+export interface DetectionEvent {
+  id: string;
+  user_pseudonym: string;
+  mission_id?: string | null;
+  normalized: string;
+  rule_hits: string[];
+  score: number;
+  decision: 'masked' | 'blocked';
+  created_at: string;
+}
+
+export interface SupervisionStats {
+  users_total: number;
+  users_active: number;
+  users_restricted: number;
+  requests_open: number;
+  missions_active: number;
+  payments_sequestre_xof: number;
+  payments_cloture_xof: number;
+  alerts_open: number;
+  disputes_open: number;
+  detections_7d: number;
+}
+
+export interface Supervision {
+  stats: SupervisionStats;
+  detections: DetectionEvent[];
+  risky_users: { user_pseudonym: string; detections: number; last_score: number }[];
 }
 
 export interface Dispute {

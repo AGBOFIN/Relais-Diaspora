@@ -129,13 +129,24 @@ const CONTACT_PATTERNS: { re: RegExp; label: string }[] = [
   },
 ];
 
-export function detectContact(body: string): { blocked: boolean; score: number } {
+export function detectContact(body: string): {
+  blocked: boolean;
+  score: number;
+  rule_hits: string[];
+  normalized: string;
+} {
+  const normalized = body.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
   let score = 0;
-  for (const { re } of CONTACT_PATTERNS) {
-    if (re.test(body)) score += 2;
+  const rule_hits: string[] = [];
+  for (const { re, label } of CONTACT_PATTERNS) {
+    if (re.test(normalized)) {
+      score += 2;
+      if (!rule_hits.includes(label)) rule_hits.push(label);
+    }
   }
   // Toute coordonnée détectée suffit à masquer le message (démo).
-  return { blocked: score >= 2, score };
+  return { blocked: score >= 2, score, rule_hits, normalized };
 }
 
 const MASK_WARNING = 'Les coordonnées ne sont pas autorisées sur la plateforme';
@@ -442,8 +453,10 @@ export const handlers = [
       price_xof: offer.price_xof,
       counterparty_pseudonym: offer.provider_pseudonym,
       my_role: 'client' as const,
-      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : null,
-      request: r,
+      // Le lieu est révélé aux deux parties une fois l'offre choisie :
+      // adresse exacte pour une maison, point de livraison sinon.
+      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : (r.location ?? null),
+      request: (({ client_id: _cid, ...reqRest }) => reqRest)(r),
       steps: [
         missionStep('published', 'Demande publiée', r.created_at),
         missionStep(
@@ -532,6 +545,11 @@ export const handlers = [
         : (db.users.get(m.client_id)?.pseudonym ?? ''),
       my_role: isClient ? 'client' : 'provider',
       payment_state: payment?.state ?? null,
+      request: m.request
+        ? (({ client_id: _cid, ...reqRest }) => reqRest)(
+            m.request as ApiRequest & { client_id?: string },
+          )
+        : null,
       review: review
         ? {
             id: review.id,
@@ -778,6 +796,16 @@ export const handlers = [
         score: detection.score,
         decision: detection.blocked ? 'blocked' : 'masked',
         status: 'open',
+        created_at: new Date().toISOString(),
+      });
+      db.detectionEvents.push({
+        id: uuid(),
+        user_pseudonym: user.pseudonym,
+        mission_id: m.id,
+        normalized: detection.normalized,
+        rule_hits: detection.rule_hits,
+        score: detection.score,
+        decision: detection.blocked ? 'blocked' : 'masked',
         created_at: new Date().toISOString(),
       });
     }
@@ -1175,6 +1203,54 @@ export const handlers = [
       user.pseudonym,
     );
     return json(publicUser(target));
+  }),
+
+  // Supervision (US18) : indicateurs agrégés + journal de détection.
+  http.get(`${API}/manager/supervision`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+
+    const users = [...db.users.values()];
+    const payments = [...db.payments.values()];
+    const sevenDaysAgo = Date.now() - 7 * 24 * 3600_000;
+    const risky = new Map<string, { detections: number; last_score: number }>();
+    for (const d of db.detectionEvents) {
+      const r = risky.get(d.user_pseudonym) ?? { detections: 0, last_score: 0 };
+      r.detections += 1;
+      r.last_score = Math.max(r.last_score, d.score);
+      risky.set(d.user_pseudonym, r);
+    }
+
+    return json({
+      stats: {
+        users_total: users.length,
+        users_active: users.filter((u) => u.status === 'active').length,
+        users_restricted: users.filter((u) => u.status === 'restricted').length,
+        requests_open: [...db.requests.values()].filter((r) => r.status === 'published').length,
+        missions_active: [...db.missions.values()].filter(
+          (m) => !['confirmee', 'annulee'].includes(m.status),
+        ).length,
+        payments_sequestre_xof: payments
+          .filter((p) => ['sequestre', 'attente_confirmation'].includes(p.state))
+          .reduce((s, p) => s + p.amount_xof, 0),
+        payments_cloture_xof: payments
+          .filter((p) => p.state === 'cloture')
+          .reduce((s, p) => s + p.amount_xof, 0),
+        alerts_open: db.alerts.filter((a) => a.status === 'open').length,
+        disputes_open: db.disputes.filter((d) => d.state === 'open').length,
+        detections_7d: db.detectionEvents.filter(
+          (d) => new Date(d.created_at).getTime() >= sevenDaysAgo,
+        ).length,
+      },
+      detections: [...db.detectionEvents]
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 50),
+      risky_users: [...risky.entries()]
+        .map(([user_pseudonym, v]) => ({ user_pseudonym, ...v }))
+        .sort((a, b) => b.detections - a.detections)
+        .slice(0, 5),
+    });
   }),
 
   // ===== PUSH =====
