@@ -14,6 +14,12 @@ const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrateur',
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  active: 'Actif',
+  pending: 'En attente',
+  restricted: 'Restreint',
+};
+
 export default function Profile() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -50,7 +56,14 @@ export default function Profile() {
             <Tag tone={user.role === 'admin' ? 'rouge' : user.role === 'manager' ? 'or' : 'vert'}>
               {ROLE_LABEL[user.role] ?? user.role}
             </Tag>
-            <p className="mt-1 text-xs text-gris">Statut : {user.status}</p>
+            <p className="mt-1 text-xs text-gris">
+              Statut : {STATUS_LABEL[user.status] ?? user.status}
+            </p>
+            {user.status === 'restricted' && (
+              <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+                Compte restreint : vos actions sont suspendues. Contactez le support.
+              </p>
+            )}
           </div>
         </div>
       </Card>

@@ -1537,6 +1537,69 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/manager/users/{id}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Restreindre ou réactiver un compte (administrateur)
+     * @description `restricted` bloque les actions métier (demandes, offres, messages, paiements) — utilisé en cas de récidive de détection de contacts. Motif obligatoire (≥ 10 caractères) pour restreindre ; journalisé.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'active' | 'restricted';
+            motive?: string;
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['User'];
+          };
+        };
+        /** @description Rôle administrateur requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Utilisateur introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
+    };
+    trace?: never;
+  };
   '/manager/users': {
     parameters: {
       query?: never;

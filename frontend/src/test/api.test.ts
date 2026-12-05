@@ -196,6 +196,72 @@ describe('API simulée (MSW)', () => {
     expect(session.user).toMatchObject({ rating_avg: 4.5 });
   });
 
+  it('restriction admin : motif requis, actions bloquées, réactivation', async () => {
+    await loginAs('admin@demo.test');
+    const users = await api<{ data: { id: string; pseudonym: string; status: string }[] }>(
+      `/manager/users`,
+    );
+    const target = users.data.find((u) => u.pseudonym === 'Afi')!;
+
+    // Motif trop court → 422.
+    await expect(
+      api(`/manager/users/${target.id}/status`, {
+        method: 'PATCH',
+        body: { status: 'restricted', motive: 'court' },
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+
+    // Restreindre le client.
+    const restricted = await api<{ status: string }>(`/manager/users/${target.id}/status`, {
+      method: 'PATCH',
+      body: { status: 'restricted', motive: 'Récidive de détection de contacts.' },
+    });
+    expect(restricted.status).toBe('restricted');
+
+    // Le client restreint ne peut plus publier de demande.
+    await loginAs('client@demo.test');
+    await expect(
+      api(`/requests`, { method: 'POST', body: { type: 'course', title: 'Test restreint' } }),
+    ).rejects.toMatchObject({ status: 403 });
+    // …mais peut toujours consulter.
+    const missions = await api<{ data: unknown[] }>(`/missions?role=client`);
+    expect(missions.data.length).toBeGreaterThan(0);
+
+    // Réactiver → les actions repartent.
+    await loginAs('admin@demo.test');
+    await api(`/manager/users/${target.id}/status`, {
+      method: 'PATCH',
+      body: { status: 'active' },
+    });
+    await loginAs('client@demo.test');
+    const created = await api<{ id: string }>(`/requests`, {
+      method: 'POST',
+      body: { type: 'course', title: 'Demande après réactivation' },
+    });
+    expect(created.id).toBeTruthy();
+  });
+
+  it('récidive : 3 détections de contact sous 7 jours → restriction automatique', async () => {
+    await loginAs('client@demo.test');
+    const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);
+    const missionId = missions.data[0]!.id;
+
+    for (let i = 0; i < 3; i++) {
+      await api(`/missions/${missionId}/messages`, {
+        method: 'POST',
+        body: { body: `Mon numéro est +228 90 00 00 0${i}` },
+      });
+    }
+
+    const me = await api<{ status: string }>(`/auth/me`);
+    expect(me.status).toBe('restricted');
+
+    // Le compte restreint ne peut plus écrire.
+    await expect(
+      api(`/missions/${missionId}/messages`, { method: 'POST', body: { body: 'Encore un essai' } }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);

@@ -56,7 +56,17 @@ export const db = {
   pushSubscriptions: [] as unknown[],
   idempotency: new Map<string, unknown>(), // key -> réponse
   deliveryAttempts: new Map<string, number>(),
-  detectionCount: new Map<string, number>(),
+  // Horodatages des détections de contact (récidive = ≥3 sous 7 jours).
+  detectionCount: new Map<string, number[]>(),
+  restrictions: [] as {
+    id: string;
+    user_id: string;
+    user_pseudonym: string;
+    action: 'restricted' | 'reactivated';
+    motive: string | null;
+    actor_pseudonym: string;
+    created_at: string;
+  }[],
 };
 
 function uuid(seed: number): string {
@@ -87,7 +97,7 @@ function seed(): void {
 
   const client = mk(1, 'Afi', 'client@demo.test', 'client');
   const livreur = mk(2, 'Kofi', 'livreur@demo.test', 'provider');
-  const prestataire = mk(3, 'Mariam', 'prestataire@demo.test', 'provider');
+  const prestataire = mk(3, 'Mariam', 'prestataire@demo.test', 'provider', 'restricted');
   const responsable = mk(4, 'Responsable', 'responsable@demo.test', 'manager');
   const admin = mk(5, 'Admin', 'admin@demo.test', 'admin');
   const nouveau = mk(6, 'NewIntervenant', 'intervenant@demo.test', 'provider', 'pending');
@@ -412,6 +422,17 @@ function seed(): void {
     state: 'open',
     created_at: iso(-20),
   });
+
+  // --- Restrictions de démo ---
+  db.restrictions.push({
+    id: uuid(1002),
+    user_id: prestataire.id,
+    user_pseudonym: prestataire.pseudonym,
+    action: 'restricted',
+    motive: 'Récidive : 3 détections de coordonnées sous 7 jours.',
+    actor_pseudonym: 'system',
+    created_at: iso(-60 * 24 * 2),
+  });
 }
 
 export function resetDb(): void {
@@ -432,6 +453,7 @@ export function resetDb(): void {
   db.idempotency.clear();
   db.deliveryAttempts.clear();
   db.detectionCount.clear();
+  db.restrictions = [];
   seed();
 }
 
