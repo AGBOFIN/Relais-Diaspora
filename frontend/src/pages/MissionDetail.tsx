@@ -303,29 +303,34 @@ export default function MissionDetail() {
               )
             }
           />
-          {payment?.state === 'attente_confirmation' && (
-            <div className="mt-3 border-t border-ligne pt-3">
-              <Input
-                label="Code OTP de réception du versement"
-                inputMode="numeric"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-              />
-              <Button
-                className="mt-2"
-                loading={confirmPayment.isPending}
-                disabled={otp.length !== 6}
-                onClick={() =>
-                  confirmPayment.mutate(otp, {
-                    onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
-                  })
-                }
-              >
-                Confirmer la réception · {formatXof(payment.amount_xof)}
-              </Button>
-            </div>
-          )}
+        </Card>
+      )}
+
+      {/* Réception du versement : visible tant que le paiement attend la
+          confirmation de l'intervenant, même après livraison (statut
+          « livree » masque le formulaire d'étapes mais pas ce bloc). */}
+      {isProvider && payment?.state === 'attente_confirmation' && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Réception du versement</h2>
+          <Input
+            label="Code OTP de réception du versement"
+            inputMode="numeric"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button
+            className="mt-2"
+            loading={confirmPayment.isPending}
+            disabled={otp.length !== 6}
+            onClick={() =>
+              confirmPayment.mutate(otp, {
+                onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+              })
+            }
+          >
+            Confirmer la réception · {formatXof(payment.amount_xof)}
+          </Button>
         </Card>
       )}
 
