@@ -6,6 +6,7 @@ import {
   useManagerUsers,
   usePendingProviders,
   useResolveDispute,
+  useSupervision,
   useUpdateUserStatus,
   useValidateProvider,
 } from '../lib/hooks';
@@ -18,7 +19,7 @@ import { EmptyState, ErrorState } from '../components/ui/States';
 import { formatXof, formatDateTime } from '../lib/format';
 import type { Role, UserStatus } from '../lib/types';
 
-type Tab = 'providers' | 'alerts' | 'disputes' | 'users';
+type Tab = 'providers' | 'alerts' | 'disputes' | 'supervision' | 'users';
 
 export default function Backoffice() {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export default function Backoffice() {
             ['providers', 'Intervenants'],
             ['alerts', 'Alertes'],
             ['disputes', 'Litiges'],
+            ['supervision', 'Supervision'],
             ...(isAdmin ? ([['users', 'Utilisateurs']] as [Tab, string][]) : []),
           ] as [Tab, string][]
         ).map(([value, label]) => (
@@ -56,6 +58,7 @@ export default function Backoffice() {
       {tab === 'providers' && isManager && <ProvidersTab />}
       {tab === 'alerts' && isManager && <AlertsTab />}
       {tab === 'disputes' && isManager && <DisputesTab />}
+      {tab === 'supervision' && isManager && <SupervisionTab />}
       {tab === 'users' && isAdmin && <UsersTab />}
     </div>
   );
@@ -227,6 +230,101 @@ function DisputesTab() {
         </li>
       ))}
     </ul>
+  );
+}
+
+const DECISION_LABEL: Record<string, string> = {
+  masked: 'Masqué',
+  blocked: 'Bloqué',
+};
+
+function Kpi({ label, value }: { label: string; value: string | number }) {
+  return (
+    <Card className="flex flex-col gap-1 py-4">
+      <span className="text-xs font-medium uppercase tracking-wide text-gris">{label}</span>
+      <span className="font-display text-2xl font-bold text-encre">{value}</span>
+    </Card>
+  );
+}
+
+function SupervisionTab() {
+  const { data, isLoading, isError, refetch } = useSupervision(true);
+  if (isLoading) return <SkeletonList rows={4} />;
+  if (isError || !data)
+    return <ErrorState message="Supervision indisponible." onRetry={() => void refetch()} />;
+
+  const { stats, detections, risky_users } = data;
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Indicateurs clés */}
+      <section aria-label="Indicateurs">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Kpi label="Utilisateurs" value={stats.users_total} />
+          <Kpi label="Comptes actifs" value={stats.users_active} />
+          <Kpi label="Comptes restreints" value={stats.users_restricted} />
+          <Kpi label="Demandes ouvertes" value={stats.requests_open} />
+          <Kpi label="Missions en cours" value={stats.missions_active} />
+          <Kpi label="Détections (7 j)" value={stats.detections_7d} />
+          <Kpi label="Fonds séquestrés" value={formatXof(stats.payments_sequestre_xof)} />
+          <Kpi label="Paiements clôturés" value={formatXof(stats.payments_cloture_xof)} />
+          <Kpi label="Alertes ouvertes" value={stats.alerts_open} />
+          <Kpi label="Litiges ouverts" value={stats.disputes_open} />
+        </div>
+      </section>
+
+      {/* Utilisateurs à risque */}
+      <section aria-label="Utilisateurs à risque">
+        <h2 className="mb-2 font-display font-bold text-encre">Utilisateurs à risque</h2>
+        {risky_users.length === 0 ? (
+          <EmptyState title="Aucun signal" message="Aucune détection enregistrée." />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {risky_users.map((u) => (
+              <li key={u.user_pseudonym}>
+                <Card className="flex items-center justify-between">
+                  <p className="font-semibold text-encre">{u.user_pseudonym}</p>
+                  <p className="text-sm text-gris">
+                    {u.detections} détection{u.detections > 1 ? 's' : ''} · score max {u.last_score}
+                  </p>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Journal de détection */}
+      <section aria-label="Journal de détection">
+        <h2 className="mb-2 font-display font-bold text-encre">Journal de détection</h2>
+        {detections.length === 0 ? (
+          <EmptyState title="Journal vide" message="Aucune détection pour le moment." />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {detections.map((d) => (
+              <li key={d.id}>
+                <Card>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-encre">{d.user_pseudonym}</p>
+                      <p className="truncate text-xs text-gris" title={d.normalized}>
+                        « {d.normalized} »
+                      </p>
+                      <p className="mt-1 text-xs text-gris">
+                        {d.rule_hits.join(', ')} · score {d.score} · {formatDateTime(d.created_at)}
+                      </p>
+                    </div>
+                    <Tag tone={d.decision === 'blocked' ? 'rouge' : 'or'}>
+                      {DECISION_LABEL[d.decision] ?? d.decision}
+                    </Tag>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 

@@ -160,6 +160,23 @@ describe('API simulée (MSW)', () => {
     });
   });
 
+  it('supervision : indicateurs + journal de détection, refusé au client', async () => {
+    await loginAs('responsable@demo.test');
+    const sup = await api<{
+      stats: { users_total: number; alerts_open: number; detections_7d: number };
+      detections: { rule_hits: string[]; decision: string }[];
+      risky_users: { user_pseudonym: string; detections: number }[];
+    }>(`/manager/supervision`);
+    expect(sup.stats.users_total).toBeGreaterThan(0);
+    expect(sup.detections.length).toBeGreaterThan(0);
+    expect(sup.detections[0]).toHaveProperty('rule_hits');
+    expect(sup.risky_users.length).toBeGreaterThan(0);
+
+    setSession(null);
+    await loginAs('client@demo.test');
+    await expect(api(`/manager/supervision`)).rejects.toMatchObject({ status: 403 });
+  });
+
   it('avis : dépôt après clôture, visible dans la mission, un seul avis', async () => {
     // L'intervenant mène la mission seedée jusqu'à confirmee.
     await loginAs('livreur@demo.test');

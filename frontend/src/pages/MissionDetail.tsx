@@ -23,6 +23,7 @@ import { Card, Tag } from '../components/ui/Card';
 import { Stepper, type Step } from '../components/ui/Stepper';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/States';
+import { RequestDetailsCard } from '../components/RequestDetailsCard';
 import { IconPin } from '../components/ui/icons';
 import { Input, Select } from '../components/ui/Field';
 import { formatXof, formatDateTime } from '../lib/format';
@@ -227,6 +228,8 @@ export default function MissionDetail() {
           </p>
         )}
       </div>
+
+      {mission.request && <RequestDetailsCard request={mission.request} />}
 
       {/* Frise */}
       <Card>
@@ -488,9 +491,14 @@ export default function MissionDetail() {
       </Card>
 
       {/* Preuves */}
-      {mission.proofs.length > 0 && (
+      {(mission.proofs.length > 0 || mission.request?.details?.receipt_required) && (
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Preuves</h2>
+          {mission.request?.details?.receipt_required && (
+            <p className="mb-2 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+              🧾 Reçu d'achat exigé par le client — joignez-le avec la photo de livraison.
+            </p>
+          )}
           <ul className="flex flex-col gap-2">
             {mission.proofs.map((p) => (
               <li key={p.id} className="rounded-xl bg-creme p-3 text-sm">
