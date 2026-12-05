@@ -645,6 +645,46 @@ paths:
                     items: { $ref: '#/components/schemas/User' }
         '403': { description: Rôle administrateur requis }
 
+  /notifications:
+    get:
+      tags: [notifications]
+      summary: Mes notifications (offres, étapes, paiements, messages)
+      description: >
+        Générées côté serveur à chaque événement métier et poussées en temps
+        réel sur le canal privé `user.{id}` (événement `.NotificationCreated`).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AppNotification' }
+        '401': { description: Non authentifié }
+
+  /notifications/{id}/read:
+    post:
+      tags: [notifications]
+      summary: Marquer une notification comme lue
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200': { description: Notification marquée lue }
+        '403': { description: Notification d'un autre utilisateur }
+        '404': { description: Notification introuvable }
+
+  /notifications/read-all:
+    post:
+      tags: [notifications]
+      summary: Marquer toutes mes notifications comme lues
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Toutes les notifications marquées lues }
+
   /push/subscriptions:
     post:
       tags: [push]
@@ -975,6 +1015,21 @@ components:
         state: { type: string, enum: [open, resolved] }
         decision: { type: string, nullable: true, enum: [pay, refund] }
         motive: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    AppNotification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          description: >
+            offer_received, offer_accepted, step, proof, delivered, review,
+            payment, payment_confirmed, dispute, message, provider_decision
+        title: { type: string }
+        body: { type: string }
+        link: { type: string, nullable: true, description: Route interne à ouvrir }
+        read_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
 
     Error:

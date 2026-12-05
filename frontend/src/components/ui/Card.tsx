@@ -1,11 +1,23 @@
 import type { ReactNode } from 'react';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`rounded-2xl border border-ligne bg-white p-4 shadow-sm ${className}`}>
-      {children}
-    </div>
-  );
+export function Card({
+  children,
+  className = '',
+  onClick,
+}: {
+  children: ReactNode;
+  className?: string;
+  onClick?: () => void;
+}) {
+  const cls = `rounded-2xl border border-ligne bg-white p-4 text-left shadow-sm ${className}`;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`${cls} w-full cursor-pointer`}>
+        {children}
+      </button>
+    );
+  }
+  return <div className={cls}>{children}</div>;
 }
 
 export function Tag({
