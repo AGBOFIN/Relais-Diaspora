@@ -2,6 +2,7 @@
 // Aucune donnée réelle. Les UUID sont des faux UUID v4.
 import type {
   Alert,
+  DetectionEvent,
   Dispute,
   Message,
   MissionDetail,
@@ -44,6 +45,7 @@ export const db = {
   deliveryCodes: new Map<string, { code: string; used: boolean }>(), // missionId
   providerProfiles: new Map<string, ProviderProfile & { user_id: string; decision?: string }>(),
   alerts: [] as Alert[],
+  detectionEvents: [] as DetectionEvent[],
   disputes: [] as Dispute[],
   reviews: [] as {
     id: string;
@@ -401,6 +403,29 @@ function seed(): void {
     },
   );
 
+  // --- Journal de détection (supervision) ---
+  db.detectionEvents.push(
+    {
+      id: uuid(803),
+      user_pseudonym: 'Kofi',
+      mission_id: mission.id,
+      normalized: 'mon numero +228 90 12 34 56',
+      rule_hits: ['numéro de téléphone'],
+      score: 2,
+      decision: 'masked',
+      created_at: iso(-50),
+    },
+    {
+      id: uuid(804),
+      user_pseudonym: 'Mariam',
+      normalized: 'ecris moi sur whatsapp',
+      rule_hits: ['application de contact'],
+      score: 4,
+      decision: 'blocked',
+      created_at: iso(-30),
+    },
+  );
+
   // --- Litige de démo ---
   db.disputes.push({
     id: uuid(901),
@@ -426,6 +451,7 @@ export function resetDb(): void {
   db.deliveryCodes.clear();
   db.providerProfiles.clear();
   db.alerts = [];
+  db.detectionEvents = [];
   db.disputes = [];
   db.reviews = [];
   db.pushSubscriptions = [];

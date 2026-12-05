@@ -395,6 +395,14 @@ export function useResolveDispute() {
   });
 }
 
+export function useSupervision(enabled: boolean) {
+  return useQuery({
+    queryKey: ['manager-supervision'],
+    queryFn: () => api<import('./types').Supervision>('/manager/supervision'),
+    enabled,
+  });
+}
+
 export function useManagerUsers(enabled: boolean) {
   return useQuery({
     queryKey: ['manager-users'],

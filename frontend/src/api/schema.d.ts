@@ -1537,6 +1537,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/manager/supervision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Supervision — indicateurs agrégés et journal de détection (US18) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Supervision'];
+          };
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/manager/users': {
     parameters: {
       query?: never;
@@ -1952,6 +1994,42 @@ export interface components {
       motive?: string | null;
       /** Format: date-time */
       created_at?: string;
+    };
+    /** @description Événement du journal de détection (texte normalisé, jamais le brut) */
+    DetectionEvent: {
+      /** Format: uuid */
+      id?: string;
+      user_pseudonym?: string;
+      /** Format: uuid */
+      mission_id?: string | null;
+      normalized?: string;
+      rule_hits?: string[];
+      score?: number;
+      /** @enum {string} */
+      decision?: 'masked' | 'blocked';
+      /** Format: date-time */
+      created_at?: string;
+    };
+    SupervisionStats: {
+      users_total?: number;
+      users_active?: number;
+      users_restricted?: number;
+      requests_open?: number;
+      missions_active?: number;
+      payments_sequestre_xof?: number;
+      payments_cloture_xof?: number;
+      alerts_open?: number;
+      disputes_open?: number;
+      detections_7d?: number;
+    };
+    Supervision: {
+      stats?: components['schemas']['SupervisionStats'];
+      detections?: components['schemas']['DetectionEvent'][];
+      risky_users?: {
+        user_pseudonym?: string;
+        detections?: number;
+        last_score?: number;
+      }[];
     };
     Error: {
       message?: string;
