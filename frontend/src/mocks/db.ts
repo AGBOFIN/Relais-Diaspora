@@ -53,6 +53,16 @@ export const db = {
     comment: string | null;
     created_at: string;
   }[],
+  notifications: [] as {
+    id: string;
+    user_id: string;
+    type: string;
+    title: string;
+    body: string;
+    link: string | null;
+    read_at: string | null;
+    created_at: string;
+  }[],
   pushSubscriptions: [] as unknown[],
   idempotency: new Map<string, unknown>(), // key -> réponse
   deliveryAttempts: new Map<string, number>(),
@@ -412,6 +422,69 @@ function seed(): void {
     state: 'open',
     created_at: iso(-20),
   });
+
+  // --- Notifications de démo ---
+  const notif = (
+    seedNum: number,
+    userId: string,
+    type: string,
+    title: string,
+    body: string,
+    link: string | null,
+    read: boolean,
+    offsetMin: number,
+  ) =>
+    db.notifications.push({
+      id: uuid(seedNum),
+      user_id: userId,
+      type,
+      title,
+      body,
+      link,
+      read_at: read ? iso(offsetMin) : null,
+      created_at: iso(offsetMin),
+    });
+
+  notif(
+    1101,
+    client.id,
+    'offer_received',
+    'Nouvelle offre reçue',
+    'Kofi a proposé 12 000 FCFA pour « Courses au marché ».',
+    `/demandes/${reqCourse.id}/offres`,
+    false,
+    -30,
+  );
+  notif(
+    1102,
+    client.id,
+    'payment',
+    'Paiement séquestré',
+    '7 500 FCFA sont séquestrés pour « Courses pharmacie ».',
+    `/missions/${mission.id}`,
+    true,
+    -60 * 24 * 3 + 125,
+  );
+  notif(
+    1103,
+    livreur.id,
+    'payment',
+    'Paiement séquestré',
+    '9 000 FCFA sont séquestrés pour « Courses pharmacie (terminée) ».',
+    `/missions/${missionDone.id}`,
+    false,
+    -60 * 24 * 6 + 125,
+  );
+  notif(
+    1104,
+    livreur.id,
+    'review',
+    'Nouvel avis reçu',
+    'Afi vous a laissé 5/5 sur « Courses pharmacie (terminée) ».',
+    `/missions/${missionDone.id}`,
+    false,
+    -30,
+  );
 }
 
 export function resetDb(): void {
@@ -428,6 +501,7 @@ export function resetDb(): void {
   db.alerts = [];
   db.disputes = [];
   db.reviews = [];
+  db.notifications = [];
   db.pushSubscriptions = [];
   db.idempotency.clear();
   db.deliveryAttempts.clear();
