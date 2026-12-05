@@ -8,7 +8,7 @@ import {
   useDisputePayment,
   useMessages,
   useMission,
-  usePayment,
+  usePayments,
   useReview,
   useSendMessage,
   useVerifyDeliveryCode,
@@ -74,7 +74,8 @@ export default function MissionDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: mission, isLoading, isError, refetch } = useMission(id);
   useMissionRealtime(id);
-  const { data: payment } = usePayment(id);
+  const { data: payments } = usePayments(id);
+  const paymentsList = payments ?? [];
   const { data: messages } = useMessages(id);
   const sendMessage = useSendMessage(id ?? '');
   const [draft, setDraft] = useState('');
@@ -82,6 +83,26 @@ export default function MissionDetail() {
 
   const isClient = mission?.my_role === 'client';
   const isProvider = mission?.my_role === 'provider';
+
+  // Paiement « actif » : premier non clôturé, sinon le dernier.
+  const payment =
+    paymentsList.find((p) => p.state !== 'cloture' && p.state !== 'rembourse') ??
+    paymentsList.at(-1);
+  const milestones = mission?.milestones ?? [];
+  // Index du premier jalon non clôturé (les jalons se paient dans l'ordre).
+  const currentMilestoneIdx = milestones.findIndex(
+    (_, i) => paymentsList.find((p) => p.milestone_index === i)?.state !== 'cloture',
+  );
+  const currentMilestonePayment = paymentsList.find(
+    (p) => p.milestone_index === currentMilestoneIdx,
+  );
+  const canPayMilestone =
+    !!isClient &&
+    currentMilestoneIdx >= 0 &&
+    !currentMilestonePayment &&
+    ['attribuee', 'en_cours', 'preuve_deposee', 'en_route', 'livree'].includes(
+      mission?.status ?? '',
+    );
 
   // --- Actions selon rôle et état ---
   const createPayment = useCreatePayment(id ?? '');
@@ -149,7 +170,9 @@ export default function MissionDetail() {
               })
             }
           >
-            Confirmer le versement · {formatXof(payment.amount_xof)}
+            Confirmer le versement
+            {payment.milestone_label ? ` « ${payment.milestone_label} »` : ''} ·{' '}
+            {formatXof(payment.amount_xof)}
           </Button>
         </div>
       );
@@ -194,41 +217,122 @@ export default function MissionDetail() {
       {isClient && (
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Paiement</h2>
-          {!payment && ['attribuee', 'en_cours', 'preuve_deposee'].includes(mission.status) && (
-            <Button
-              loading={createPayment.isPending}
-              onClick={() =>
-                createPayment.mutate(undefined, {
-                  onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
-                })
-              }
-            >
-              Payer {formatXof(mission.price_xof)}
-            </Button>
-          )}
-          {payment && paymentButton()}
-          {payment && ['sequestre', 'attente_confirmation', 'litige'].includes(payment.state) && (
-            <Button
-              variant="ghost"
-              size="md"
-              className="mt-2 text-red-700"
-              onClick={() => {
-                const reason = window.prompt('Motif du litige (10 caractères min.) :');
-                if (reason) disputePayment.mutate(reason);
-              }}
-            >
-              Ouvrir un litige
-            </Button>
-          )}
-          {payment?.state === 'cloture' && (
-            <a
-              href={`${API_BASE}/payments/${payment.id}/receipt`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
-            >
-              Télécharger le reçu
-            </a>
+          {milestones.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
+                {milestones.map((ms, i) => {
+                  const p = paymentsList.find((x) => x.milestone_index === i);
+                  const done = p?.state === 'cloture';
+                  return (
+                    <li
+                      key={i}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-creme px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-encre">
+                          {i + 1}. {ms.label}
+                        </p>
+                        <p className="text-xs text-gris">{formatXof(ms.amount_xof)}</p>
+                      </div>
+                      <Tag
+                        tone={done ? 'vert' : p?.state === 'litige' ? 'rouge' : p ? 'or' : 'gris'}
+                      >
+                        {done ? 'Payé' : p ? PAYMENT_LABEL[p.state] : 'À payer'}
+                      </Tag>
+                    </li>
+                  );
+                })}
+              </ul>
+              {canPayMilestone && (
+                <Button
+                  loading={createPayment.isPending}
+                  onClick={() =>
+                    createPayment.mutate(
+                      { milestone_index: currentMilestoneIdx },
+                      {
+                        onError: (e) =>
+                          setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+                      },
+                    )
+                  }
+                >
+                  Séquestrer « {milestones[currentMilestoneIdx]!.label} » ·{' '}
+                  {formatXof(milestones[currentMilestoneIdx]!.amount_xof)}
+                </Button>
+              )}
+              {payment && payment.state !== 'cloture' && paymentButton()}
+              {payment &&
+                ['sequestre', 'attente_confirmation', 'litige'].includes(payment.state) && (
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    className="mt-2 text-red-700"
+                    onClick={() => {
+                      const reason = window.prompt('Motif du litige (10 caractères min.) :');
+                      if (reason) disputePayment.mutate(reason);
+                    }}
+                  >
+                    Ouvrir un litige
+                  </Button>
+                )}
+              {paymentsList
+                .filter((p) => p.state === 'cloture')
+                .map((p) => (
+                  <a
+                    key={p.id}
+                    href={`${API_BASE}/payments/${p.id}/receipt`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
+                  >
+                    Reçu{p.milestone_label ? ` — ${p.milestone_label}` : ''}
+                  </a>
+                ))}
+            </div>
+          ) : (
+            <>
+              {!payment && ['attribuee', 'en_cours', 'preuve_deposee'].includes(mission.status) && (
+                <Button
+                  loading={createPayment.isPending}
+                  onClick={() =>
+                    createPayment.mutate(
+                      {},
+                      {
+                        onError: (e) =>
+                          setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+                      },
+                    )
+                  }
+                >
+                  Payer {formatXof(mission.price_xof)}
+                </Button>
+              )}
+              {payment && paymentButton()}
+              {payment &&
+                ['sequestre', 'attente_confirmation', 'litige'].includes(payment.state) && (
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    className="mt-2 text-red-700"
+                    onClick={() => {
+                      const reason = window.prompt('Motif du litige (10 caractères min.) :');
+                      if (reason) disputePayment.mutate(reason);
+                    }}
+                  >
+                    Ouvrir un litige
+                  </Button>
+                )}
+              {payment?.state === 'cloture' && (
+                <a
+                  href={`${API_BASE}/payments/${payment.id}/receipt`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
+                >
+                  Télécharger le reçu
+                </a>
+              )}
+            </>
           )}
         </Card>
       )}
@@ -322,7 +426,9 @@ export default function MissionDetail() {
                   })
                 }
               >
-                Confirmer la réception · {formatXof(payment.amount_xof)}
+                Confirmer la réception
+                {payment.milestone_label ? ` « ${payment.milestone_label} »` : ''} ·{' '}
+                {formatXof(payment.amount_xof)}
               </Button>
             </div>
           )}

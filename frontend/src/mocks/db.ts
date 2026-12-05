@@ -218,7 +218,18 @@ function seed(): void {
     status: 'proposed',
     created_at: iso(-20),
   };
-  db.offers.push(offer1, offer2);
+  // Offre sur la demande construction : illustrera le paiement par jalons.
+  const offer3: Offer = {
+    id: uuid(203),
+    request_id: reqConso.id,
+    provider_pseudonym: 'Kofi',
+    provider_rating: 4.6,
+    price_xof: 150000,
+    delay_hours: 720,
+    status: 'proposed',
+    created_at: iso(-15),
+  };
+  db.offers.push(offer1, offer2, offer3);
 
   // --- Mission en cours ---
   const mission: StoredMission = {
@@ -376,6 +387,17 @@ function seed(): void {
     kind: 'livreur',
     status: 'pending',
     created_at: iso(-60 * 24),
+  });
+
+  // Profil déjà validé : Kofi peut déposer des offres.
+  db.providerProfiles.set(uuid(702), {
+    id: uuid(702),
+    user_id: livreur.id,
+    user_pseudonym: livreur.pseudonym,
+    kind: 'prestataire',
+    status: 'validated',
+    validated_at: iso(-60 * 24 * 10),
+    created_at: iso(-60 * 24 * 12),
   });
 
   // --- Alertes de détection ---

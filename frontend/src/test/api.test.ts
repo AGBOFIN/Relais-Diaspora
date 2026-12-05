@@ -196,6 +196,90 @@ describe('API simulée (MSW)', () => {
     expect(session.user).toMatchObject({ rating_avg: 4.5 });
   });
 
+  it('paiement par jalons : ordre séquentiel, montants dédiés, un paiement par jalon', async () => {
+    // Le client choisit l'offre Kofi sur la demande « Rénovation chambre » (construction).
+    await loginAs('client@demo.test');
+    const requests = await api<{ data: { id: string; title: string }[] }>(`/requests`);
+    const conso = requests.data.find((r) => r.title === 'Rénovation chambre')!;
+    const offers = await api<{ data: { id: string }[] }>(`/requests/${conso.id}/offers`);
+    const mission = await api<{ id: string }>(`/requests/${conso.id}/choose-offer`, {
+      method: 'POST',
+      body: { offer_id: offers.data[0]!.id },
+      idempotencyKey: 'test-choose-conso',
+    });
+
+    // Le détail expose les 3 jalons.
+    const detail = await api<{ milestones: { label: string; amount_xof: number }[] | null }>(
+      `/missions/${mission.id}`,
+    );
+    expect(detail.milestones?.length).toBe(3);
+
+    // Sans milestone_index → 422 ; index 2 avant le jalon 0 → 409.
+    await expect(
+      api(`/payments`, {
+        method: 'POST',
+        body: { mission_id: mission.id },
+        idempotencyKey: 'test-pay-noidx',
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    await expect(
+      api(`/payments`, {
+        method: 'POST',
+        body: { mission_id: mission.id, milestone_index: 2 },
+        idempotencyKey: 'test-pay-idx2',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Jalon 0 : montant du jalon, état séquestre.
+    const p0 = await api<{
+      id: string;
+      amount_xof: number;
+      milestone_label: string;
+      state: string;
+    }>(`/payments`, {
+      method: 'POST',
+      body: { mission_id: mission.id, milestone_index: 0 },
+      idempotencyKey: 'test-pay-j0',
+    });
+    expect(p0.amount_xof).toBe(40000);
+    expect(p0.milestone_label).toBe('Préparation');
+    expect(p0.state).toBe('sequestre');
+
+    // Doublon sur le même jalon → 409.
+    await expect(
+      api(`/payments`, {
+        method: 'POST',
+        body: { mission_id: mission.id, milestone_index: 0 },
+        idempotencyKey: 'test-pay-j0-bis',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // GET /payments retourne la liste.
+    const list = await api<{ data: { milestone_index: number | null }[] }>(
+      `/payments?mission_id=${mission.id}`,
+    );
+    expect(list.data.length).toBe(1);
+
+    // Cycle de confirmation : client (versement) puis intervenant (réception).
+    await api(`/payments/${p0.id}/confirm`, { method: 'POST', body: { otp: '000000' } });
+    await loginAs('livreur@demo.test');
+    const confirmed = await api<{ state: string }>(`/payments/${p0.id}/confirm`, {
+      method: 'POST',
+      body: { otp: '000000' },
+    });
+    expect(confirmed.state).toBe('cloture');
+
+    // Le jalon 1 devient payable (montant 60 000).
+    await loginAs('client@demo.test');
+    const p1 = await api<{ amount_xof: number; milestone_label: string }>(`/payments`, {
+      method: 'POST',
+      body: { mission_id: mission.id, milestone_index: 1 },
+      idempotencyKey: 'test-pay-j1',
+    });
+    expect(p1.amount_xof).toBe(60000);
+    expect(p1.milestone_label).toBe('Peinture');
+  });
+
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);
