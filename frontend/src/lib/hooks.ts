@@ -5,6 +5,7 @@ import { getSession } from './session';
 import { cacheMission, enqueueAction, listQueuedActions, removeQueuedAction } from './offline';
 import type {
   Alert,
+  AppNotification,
   AuthChallenge,
   CallToken,
   Dispute,
@@ -301,6 +302,35 @@ export function useSendMessage(missionId: string) {
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['messages', missionId] }),
+  });
+}
+
+// ---------- Notifications ----------
+export function useNotifications() {
+  return useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => api<{ data: AppNotification[] }>('/notifications'),
+    select: (d) => d.data,
+    enabled: !!getSession(),
+    // Sans Reverb, le badge se rafraîchit par polling léger.
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<AppNotification>(`/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api('/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }
 

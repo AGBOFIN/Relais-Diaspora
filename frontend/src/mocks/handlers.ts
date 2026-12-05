@@ -2,7 +2,7 @@
 // Règles métier reproduites : OTP 000000, masquage des contacts,
 // machine à états paiement, code de remise à usage unique, idempotence.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
-import { db, resetDb, type StoredUser } from './db';
+import { db, resetDb, type StoredMission, type StoredUser } from './db';
 import type {
   Message,
   MissionStatus,
@@ -87,6 +87,33 @@ const MASK_WARNING = 'Les coordonnées ne sont pas autorisées sur la plateforme
 
 function missionStep(kind: string, note: string | null, createdAt: string) {
   return { id: uuid(), kind, note, proof: null, created_at: createdAt };
+}
+
+// Notifications in-app : chaque événement métier notifie le(s) concerné(s).
+// En prod, le serveur émet aussi `.NotificationCreated` sur `user.{id}` (Echo/Reverb).
+function notify(
+  userId: string | null | undefined,
+  type: string,
+  title: string,
+  body: string,
+  link: string | null = null,
+): void {
+  if (!userId) return;
+  db.notifications.push({
+    id: uuid(),
+    user_id: userId,
+    type,
+    title,
+    body,
+    link,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  });
+}
+
+// L'autre participant d'une mission (acteur exclu).
+function missionCounterpartyId(m: StoredMission, actorId: string): string {
+  return m.client_id === actorId ? m.provider_id : m.client_id;
 }
 
 // ---------- Handlers ----------
@@ -293,6 +320,7 @@ export const handlers = [
     if (!body.delay_hours || body.delay_hours <= 0)
       return validation({ delay_hours: ['Délai en heures requis.'] });
 
+    const r = db.requests.get(String(params.id));
     const existing = db.offers.find(
       (o) => o.request_id === params.id && o.provider_pseudonym === user.pseudonym,
     );
@@ -309,6 +337,15 @@ export const handlers = [
       created_at: new Date().toISOString(),
     };
     db.offers.push(offer);
+    if (r) {
+      notify(
+        r.client_id,
+        'offer_received',
+        'Nouvelle offre reçue',
+        `${user.pseudonym} a proposé ${offer.price_xof.toLocaleString('fr-FR')} FCFA pour « ${r.title} ».`,
+        `/demandes/${r.id}/offres`,
+      );
+    }
     return json(offer, 201);
   }),
 
@@ -362,6 +399,15 @@ export const handlers = [
     };
     db.missions.set(mission.id, mission);
     db.messages.set(mission.id, []);
+    if (provider?.id) {
+      notify(
+        provider.id,
+        'offer_accepted',
+        'Votre offre a été acceptée',
+        `Le client a choisi votre offre pour « ${r.title} » : ${offer.price_xof.toLocaleString('fr-FR')} FCFA.`,
+        `/missions/${mission.id}`,
+      );
+    }
     const { client_id: _c, provider_id: _p, request: _r, ...publicMission } = mission;
     return json(publicMission);
   }),
@@ -459,6 +505,13 @@ export const handlers = [
     }
     const step = missionStep(kind, note, new Date().toISOString());
     m.steps.push(step);
+    notify(
+      missionCounterpartyId(m, user.id),
+      'step',
+      'Nouvelle étape',
+      `${user.pseudonym} a déclaré « ${note ?? kind} » sur « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
 
     // Avance la mission selon l'étape déclarée.
     const map: Record<string, MissionStatus> = {
@@ -500,6 +553,13 @@ export const handlers = [
       );
       m.status = 'preuve_deposee';
     }
+    notify(
+      m.client_id,
+      'proof',
+      'Preuve photo déposée',
+      `Une preuve a été déposée sur « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
     return json(proof, 201);
   }),
 
@@ -528,6 +588,13 @@ export const handlers = [
     dc.used = true;
     m.status = 'livree';
     m.steps.push(missionStep('delivered', 'Code de remise validé', new Date().toISOString()));
+    notify(
+      m.client_id,
+      'delivered',
+      'Livraison confirmée',
+      `Le code de remise a été validé pour « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
     const { client_id: _c, provider_id: _p, request: _r, ...rest } = m;
     return json(rest);
   }),
@@ -575,6 +642,13 @@ export const handlers = [
       created_at: new Date().toISOString(),
     };
     db.reviews.push(review);
+    notify(
+      m.provider_id,
+      'review',
+      'Nouvel avis reçu',
+      `${user.pseudonym} vous a laissé ${rating}/5 sur « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
     return json(
       {
         id: review.id,
@@ -651,6 +725,13 @@ export const handlers = [
     const list = db.messages.get(m.id) ?? [];
     list.push(message);
     db.messages.set(m.id, list);
+    notify(
+      missionCounterpartyId(m, user.id),
+      'message',
+      `Nouveau message de ${user.pseudonym}`,
+      text.slice(0, 140),
+      `/missions/${m.id}`,
+    );
     return json(message, 201);
   }),
 
@@ -686,6 +767,13 @@ export const handlers = [
     };
     db.payments.set(payment.id, payment);
     db.idempotency.set(idem, payment);
+    notify(
+      m.provider_id,
+      'payment',
+      'Paiement séquestré',
+      `${payment.amount_xof.toLocaleString('fr-FR')} FCFA sont séquestrés pour « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
     return json(payment, 201);
   }),
 
@@ -726,11 +814,25 @@ export const handlers = [
       payment.state = 'attente_confirmation';
       payment.timeline?.push({ state: 'verse', at: new Date().toISOString() });
       payment.timeline?.push({ state: 'attente_confirmation', at: new Date().toISOString() });
+      notify(
+        m.provider_id,
+        'payment',
+        'Versement en attente',
+        `Le client a confirmé le versement de ${payment.amount_xof.toLocaleString('fr-FR')} FCFA pour « ${m.title} ».`,
+        `/missions/${m.id}`,
+      );
     } else if (isProvider && payment.state === 'attente_confirmation') {
       // Intervenant confirme la réception → clôturé.
       payment.state = 'cloture';
       payment.timeline?.push({ state: 'cloture', at: new Date().toISOString() });
       m.status = 'confirmee';
+      notify(
+        m.client_id,
+        'payment',
+        'Paiement clôturé',
+        `Le versement de ${payment.amount_xof.toLocaleString('fr-FR')} FCFA est clôturé pour « ${m.title} ».`,
+        `/missions/${m.id}`,
+      );
     } else {
       return json({ message: `Transition impossible depuis l'état « ${payment.state} ».` }, 422);
     }
@@ -749,6 +851,7 @@ export const handlers = [
       return json({ message: 'Litige non ouvert dans cet état.' }, 409);
 
     payment.state = 'litige';
+    const disputeMission = db.missions.get(payment.mission_id);
     db.disputes.push({
       id: uuid(),
       payment_id: payment.id,
@@ -759,6 +862,17 @@ export const handlers = [
       state: 'open',
       created_at: new Date().toISOString(),
     });
+    for (const staff of db.users.values()) {
+      if (staff.role === 'manager' || staff.role === 'admin') {
+        notify(
+          staff.id,
+          'dispute',
+          'Nouveau litige ouvert',
+          `${user.pseudonym} conteste ${payment.amount_xof.toLocaleString('fr-FR')} FCFA${disputeMission ? ` sur « ${disputeMission.title} »` : ''}.`,
+          '/gestion',
+        );
+      }
+    }
     return json({ message: 'Litige ouvert.' }, 201);
   }),
 
@@ -819,8 +933,20 @@ export const handlers = [
       return forbidden('Rôle responsable requis.');
     const profile = db.providerProfiles.get(String(params.id));
     if (!profile) return json({ message: 'Profil introuvable.' }, 404);
-    const body = (await request.json()) as { decision: 'validated' | 'rejected' };
+    const body = (await request.json()) as {
+      decision: 'validated' | 'rejected';
+      motive?: string;
+    };
     profile.status = body.decision;
+    notify(
+      profile.user_id,
+      'provider_decision',
+      body.decision === 'validated' ? 'Profil intervenant validé' : 'Profil intervenant rejeté',
+      body.decision === 'validated'
+        ? 'Votre profil a été validé : vous pouvez désormais déposer des offres.'
+        : `Votre profil a été rejeté${body.motive ? ` : ${body.motive}` : '.'}`,
+      '/intervenant',
+    );
     return json({ message: 'Décision enregistrée.' });
   }),
 
@@ -859,6 +985,38 @@ export const handlers = [
     const user = userFromRequest(request);
     if (!user || user.role !== 'admin') return forbidden('Rôle administrateur requis.');
     return json({ data: [...db.users.values()].map(publicUser) });
+  }),
+
+  // ===== NOTIFICATIONS =====
+  http.get(`${API}/notifications`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const list = db.notifications
+      .filter((n) => n.user_id === user.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(({ user_id: _u, ...n }) => n);
+    return json({ data: list });
+  }),
+
+  http.post(`${API}/notifications/:id/read`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const n = db.notifications.find((x) => x.id === String(params.id));
+    if (!n) return json({ message: 'Notification introuvable.' }, 404);
+    if (n.user_id !== user.id) return forbidden("Notification d'un autre utilisateur.");
+    n.read_at = new Date().toISOString();
+    const { user_id: _u, ...rest } = n;
+    return json(rest);
+  }),
+
+  http.post(`${API}/notifications/read-all`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const nowIso = new Date().toISOString();
+    for (const n of db.notifications) {
+      if (n.user_id === user.id && !n.read_at) n.read_at = nowIso;
+    }
+    return json({ message: 'Notifications marquées lues.' });
   }),
 
   // ===== PUSH =====

@@ -199,6 +199,16 @@ export interface Dispute {
   created_at: string;
 }
 
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link?: string | null;
+  read_at?: string | null;
+  created_at: string;
+}
+
 export interface AuthChallenge {
   challenge_id: string;
   otp_sent_to_hint: string;
