@@ -13,6 +13,7 @@ import type {
   MissionDetail,
   Offer,
   Payment,
+  Proof,
   ProviderProfile,
   Request,
   Session,
@@ -175,6 +176,54 @@ export function useAddStep(missionId: string) {
   });
 }
 
+export function useUploadProof(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, note }: { file: File; note?: string }) => {
+      const { prepareImage } = await import('./image');
+      const prepared = await prepareImage(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      if (note) form.append('note', note);
+      try {
+        return await api<Proof>(`/missions/${missionId}/proofs`, {
+          method: 'POST',
+          body: form,
+        });
+      } catch (e) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          // File/Blob non stockable en IndexedDB : on queue le dataURL.
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(prepared);
+          });
+          await enqueueAction({
+            path: `/missions/${missionId}/proofs`,
+            method: 'POST',
+            body: {
+              __proofDataUrl: dataUrl,
+              fileName: prepared.name,
+              note: note ?? null,
+            },
+          });
+          return {
+            id: `pending-${crypto.randomUUID()}`,
+            url: '',
+            mime: prepared.type,
+            size: prepared.size,
+            taken_at: new Date().toISOString(),
+            note: note ?? null,
+          } as Proof;
+        }
+        throw e;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['missions', missionId] }),
+  });
+}
+
 export function useDeliveryCode(missionId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['delivery-code', missionId],
@@ -262,7 +311,23 @@ export async function flushOfflineQueue(): Promise<number> {
   let sent = 0;
   for (const action of actions) {
     try {
-      await rawApi(action.path, { method: action.method, body: action.body });
+      // Les preuves photo sont stockées en dataURL dans la file :
+      // on reconstruit le FormData au moment du rejeu.
+      const queued = action.body as { __proofDataUrl?: string; fileName?: string } | null;
+      let body: unknown = action.body;
+      if (queued?.__proofDataUrl) {
+        const form = new FormData();
+        const res = await fetch(queued.__proofDataUrl);
+        const blob = await res.blob();
+        form.append(
+          'file',
+          new File([blob], queued.fileName ?? 'preuve.jpg', { type: blob.type || 'image/jpeg' }),
+        );
+        const note = (action.body as { note?: string | null }).note;
+        if (note) form.append('note', note);
+        body = form;
+      }
+      await rawApi(action.path, { method: action.method, body });
       await removeQueuedAction(action.id);
       sent += 1;
     } catch {
