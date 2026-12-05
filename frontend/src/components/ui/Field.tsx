@@ -21,11 +21,14 @@ function FieldShell({
   error,
   hint,
   hideLabel,
+  inputId,
   children,
-}: FieldProps & { hideLabel?: boolean }) {
+}: FieldProps & { hideLabel?: boolean; inputId: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className={hideLabel ? 'sr-only' : 'text-sm font-medium text-encre'}>{label}</span>
+      <label htmlFor={inputId} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-encre'}>
+        {label}
+      </label>
       {children}
       {hint && !error && <span className="text-xs text-gris">{hint}</span>}
       {error && (
@@ -51,7 +54,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const autoId = useId();
   const inputId = id ?? autoId;
   return (
-    <FieldShell label={label} error={error} hint={hint} hideLabel={hideLabel}>
+    <FieldShell label={label} error={error} hint={hint} hideLabel={hideLabel} inputId={inputId}>
       <input
         ref={ref}
         id={inputId}
@@ -82,7 +85,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   const autoId = useId();
   const inputId = id ?? autoId;
   return (
-    <FieldShell label={label} error={error} hint={hint}>
+    <FieldShell label={label} error={error} hint={hint} inputId={inputId}>
       <textarea
         ref={ref}
         id={inputId}
@@ -108,7 +111,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const autoId = useId();
   const inputId = id ?? autoId;
   return (
-    <FieldShell label={label} error={error} hint={hint}>
+    <FieldShell label={label} error={error} hint={hint} inputId={inputId}>
       <select
         ref={ref}
         id={inputId}
