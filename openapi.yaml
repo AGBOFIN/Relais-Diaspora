@@ -110,6 +110,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { description: Non authentifié }
+    delete:
+      tags: [auth]
+      summary: Supprimer son compte (loi togolaise 2019-014)
+      description: >
+        Effacement définitif des données personnelles. Refusé (409) tant
+        qu'une mission est en cours ou une demande est publiée.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Compte supprimé }
+        '401': { description: Non authentifié }
+        '409': { description: Missions en cours ou demandes publiées }
 
   /requests:
     get:

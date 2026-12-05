@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { useMyProviderProfile } from '../lib/hooks';
+import { useMyProviderProfile, useDeleteAccount } from '../lib/hooks';
 import { Card, Tag } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
@@ -24,8 +24,10 @@ export default function Profile() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const { data: providerProfile } = useMyProviderProfile(user?.role === 'provider');
+  const deleteAccount = useDeleteAccount();
 
   async function doLogout() {
     setError('');
@@ -34,6 +36,18 @@ export default function Profile() {
       navigate('/');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Déconnexion impossible.');
+    }
+  }
+
+  async function doDelete() {
+    setError('');
+    try {
+      await deleteAccount.mutateAsync();
+      await logout();
+      navigate('/');
+    } catch (e) {
+      setConfirmDelete(false);
+      setError(e instanceof ApiError ? e.message : 'Suppression impossible.');
     }
   }
 
@@ -106,7 +120,22 @@ export default function Profile() {
           </li>
           <li>Les coordonnées partagées dans le chat sont bloquées automatiquement.</li>
           <li>Le jeton de session est conservé en mémoire uniquement (jamais en localStorage).</li>
+          <li>
+            Conformément à la loi togolaise n° 2019-014, vous pouvez demander la suppression de vos
+            données à tout moment depuis cette page.
+          </li>
         </ul>
+      </Card>
+
+      <Card className="border-red-200">
+        <h2 className="mb-1 font-display font-bold text-encre">Zone dangereuse</h2>
+        <p className="mb-3 text-sm text-gris">
+          La suppression du compte est <strong>définitive</strong> : vos données personnelles sont
+          effacées. Elle est impossible tant qu'une mission est en cours ou une demande est publiée.
+        </p>
+        <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+          Supprimer mon compte
+        </Button>
       </Card>
 
       {error && (
@@ -130,6 +159,31 @@ export default function Profile() {
           </Button>
           <Button variant="danger" className="flex-1" onClick={() => void doLogout()}>
             Déconnexion
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={confirmDelete}
+        title="Supprimer le compte"
+        onClose={() => setConfirmDelete(false)}
+      >
+        <p className="mb-4 text-sm text-gris">
+          Cette action est <strong>irréversible</strong>. Toutes vos données personnelles seront
+          supprimées conformément à la loi togolaise n° 2019-014. Les missions en cours et demandes
+          publiées bloqueront la suppression.
+        </p>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => setConfirmDelete(false)}>
+            Annuler
+          </Button>
+          <Button
+            variant="danger"
+            className="flex-1"
+            loading={deleteAccount.isPending}
+            onClick={() => void doDelete()}
+          >
+            Supprimer définitivement
           </Button>
         </div>
       </Modal>

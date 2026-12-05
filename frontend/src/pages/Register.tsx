@@ -173,8 +173,11 @@ export default function Register() {
             className="mt-0.5 h-5 w-5 accent-[#0B5D4B]"
           />
           <span>
-            J'accepte les règles : <strong>aucune coordonnée</strong> (téléphone, e-mail, réseau
-            social) ne doit être partagée sur la plateforme. Les contrevenants sont limités.
+            J'accepte que mes données soient utilisées pour faire fonctionner le service (compte,
+            missions, paiement séquestré) et soient conservées le temps de la relation
+            contractuelle, conformément à la loi togolaise n° 2019-014. Je peux demander leur
+            suppression depuis mon profil. Règle absolue : <strong>aucune coordonnée</strong>{' '}
+            (téléphone, e-mail, réseau social) ne doit être partagée sur la plateforme.
           </span>
         </label>
         {errors.consent && (

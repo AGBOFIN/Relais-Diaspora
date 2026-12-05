@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Logo } from '../components/ui/Logo';
+import { InstallButton } from '../components/InstallButton';
 import { IconCart, IconUsers, IconPin, IconCard } from '../components/ui/icons';
 
 const steps = [
@@ -64,6 +65,7 @@ export default function Landing() {
         </ul>
 
         <div className="mt-auto flex flex-col gap-3 pb-6">
+          <InstallButton className="w-full" />
           <Link to="/inscription">
             <Button size="lg" className="w-full">
               Créer un compte

@@ -17,6 +17,7 @@ export interface StoredUser extends User {
   email: string;
   phone?: string;
   password: string;
+  consent_at?: string;
 }
 
 export interface OtpChallenge {
@@ -25,6 +26,13 @@ export interface OtpChallenge {
   code: string;
   attempts_left: number;
   expires_at: number;
+  // Données d'inscription en attente de vérification OTP.
+  registration?: {
+    pseudonym: string;
+    password: string;
+    role_hint?: 'client' | 'provider';
+    consent_at: string;
+  };
 }
 
 export interface StoredMission extends MissionDetail {

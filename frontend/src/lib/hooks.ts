@@ -454,6 +454,16 @@ export function useProviderOnboarding() {
   });
 }
 
+// Suppression de compte (loi togolaise 2019-014) : irréversible, 409 si
+// des missions sont en cours. L'appelant doit ensuite déconnecter.
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/auth/me', { method: 'DELETE' }),
+    onSuccess: () => qc.clear(),
+  });
+}
+
 export function usePendingProviders(enabled: boolean) {
   return useQuery({
     queryKey: ['manager-providers'],

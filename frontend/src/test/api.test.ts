@@ -428,4 +428,59 @@ describe('API simulée (MSW)', () => {
     expect(serialized).not.toContain('@demo.test');
     expect(serialized).not.toMatch(/\+228|\b90\s?\d{2}\s?\d{2}\s?\d{2}\b/);
   });
+
+  it('inscription : le compte créé à l’OTP est réutilisable (mot de passe conservé)', async () => {
+    const email = `nouveau-${Date.now()}@test.dev`;
+    const challenge = await api<{ challenge_id: string }>(`/auth/register`, {
+      method: 'POST',
+      body: {
+        pseudonym: 'Nouveau',
+        email,
+        password: 'Demo#2026',
+        password_confirmation: 'Demo#2026',
+        consent: true,
+        role_hint: 'client',
+      },
+    });
+    const session = await api<{ user: { pseudonym: string } }>(`/auth/otp/verify`, {
+      method: 'POST',
+      body: { challenge_id: challenge.challenge_id, code: '000000' },
+    });
+    expect(session.user.pseudonym).toBe('Nouveau');
+
+    // Le compte peut se reconnecter avec ses identifiants.
+    setSession(null);
+    const relogin = await loginAs(email);
+    expect(relogin.user).toMatchObject({ pseudonym: 'Nouveau' });
+  });
+
+  it('suppression de compte : 409 avec mission active, 204 puis 401 sinon', async () => {
+    // Le client démo a des missions en cours → refus.
+    await loginAs('client@demo.test');
+    await expect(api(`/auth/me`, { method: 'DELETE' })).rejects.toMatchObject({ status: 409 });
+
+    // Un compte neuf sans mission peut être supprimé.
+    const email = `a-effacer-${Date.now()}@test.dev`;
+    const challenge = await api<{ challenge_id: string }>(`/auth/register`, {
+      method: 'POST',
+      body: {
+        pseudonym: 'A-effacer',
+        email,
+        password: 'Demo#2026',
+        password_confirmation: 'Demo#2026',
+        consent: true,
+      },
+    });
+    const fresh = await api<{ token: string; user: unknown }>(`/auth/otp/verify`, {
+      method: 'POST',
+      body: { challenge_id: challenge.challenge_id, code: '000000' },
+    });
+    setSession({
+      token: fresh.token,
+      token_type: 'Bearer',
+      user: fresh.user as never,
+    });
+    await api(`/auth/me`, { method: 'DELETE' });
+    await expect(api(`/auth/me`)).rejects.toMatchObject({ status: 401 });
+  });
 });

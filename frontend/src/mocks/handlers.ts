@@ -192,7 +192,7 @@ export const handlers = [
       password: string;
       password_confirmation?: string;
       consent?: boolean;
-      role_hint?: string;
+      role_hint?: 'client' | 'provider';
     };
     const errors: Record<string, string[]> = {};
     if (!body.pseudonym || body.pseudonym.length < 3) errors.pseudonym = ['3 caractères minimum.'];
@@ -210,6 +210,12 @@ export const handlers = [
       code: OTP_CODE,
       attempts_left: 5,
       expires_at: Date.now() + 10 * 60_000,
+      registration: {
+        pseudonym: body.pseudonym,
+        password: body.password,
+        role_hint: body.role_hint,
+        consent_at: new Date().toISOString(),
+      },
     });
     return json(
       {
@@ -265,14 +271,16 @@ export const handlers = [
     // Retrouver l'utilisateur par e-mail (login) ou créer au register.
     let user = [...db.users.values()].find((u) => u.email === challenge.email);
     if (!user) {
+      const reg = challenge.registration;
       const id = uuid();
       user = {
         id,
-        pseudonym: `User-${id.slice(0, 4)}`,
+        pseudonym: reg?.pseudonym ?? `User-${id.slice(0, 4)}`,
         email: challenge.email,
-        password: '',
-        role: 'client',
+        password: reg?.password ?? '',
+        role: reg?.role_hint === 'provider' ? 'provider' : 'client',
         status: 'active',
+        consent_at: reg?.consent_at,
       };
       db.users.set(id, user);
     }
@@ -304,6 +312,37 @@ export const handlers = [
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     return json(publicUser(user));
+  }),
+
+  // Suppression de compte (loi togolaise 2019-014) : irréversible.
+  // Refusée tant qu'une mission est en cours ou une demande est publiée.
+  http.delete(`${API}/auth/me`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+
+    const activeMission = [...db.missions.values()].find(
+      (m) =>
+        (m.client_id === user.id || m.provider_id === user.id) &&
+        !['confirmee', 'annulee'].includes(m.status),
+    );
+    if (activeMission)
+      return json(
+        { message: 'Terminez ou annulez vos missions en cours avant de supprimer le compte.' },
+        409,
+      );
+    const openRequest = [...db.requests.values()].find(
+      (r) => r.client_id === user.id && r.status === 'published',
+    );
+    if (openRequest)
+      return json({ message: 'Retirez vos demandes publiées avant de supprimer le compte.' }, 409);
+
+    db.users.delete(user.id);
+    for (const [token, uid] of db.tokens) if (uid === user.id) db.tokens.delete(token);
+    for (const [cid, c] of db.challenges) if (c.email === user.email) db.challenges.delete(cid);
+    for (const [pid, p] of db.providerProfiles)
+      if (p.user_id === user.id) db.providerProfiles.delete(pid);
+    db.notifications = db.notifications.filter((n) => n.user_id !== user.id);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ===== REQUESTS =====
