@@ -196,6 +196,48 @@ describe('API simulée (MSW)', () => {
     expect(session.user).toMatchObject({ rating_avg: 4.5 });
   });
 
+  it('notifications : étape de l’intervenant notifie le client, lecture groupée', async () => {
+    // Le client a des notifications seedées non lues.
+    await loginAs('client@demo.test');
+    const seeded = await api<{ data: { read_at: string | null }[] }>(`/notifications`);
+    expect(seeded.data.some((n) => !n.read_at)).toBe(true);
+
+    // L'intervenant déclare une étape → le client est notifié.
+    await loginAs('livreur@demo.test');
+    const missions = await api<{ data: { id: string }[] }>(`/missions?role=provider`);
+    await api(`/missions/${missions.data[0]!.id}/steps`, {
+      method: 'POST',
+      body: { kind: 'in_progress', note: 'Je suis au marché' },
+    });
+
+    await loginAs('client@demo.test');
+    const after = await api<{
+      data: { id: string; type: string; link: string | null; read_at: string | null }[];
+    }>(`/notifications`);
+    const stepNotif = after.data.find((n) => n.type === 'step');
+    expect(stepNotif).toBeTruthy();
+    expect(stepNotif!.link).toContain('/missions/');
+    expect(stepNotif!.read_at).toBeNull();
+
+    // Marquer tout comme lu.
+    await api(`/notifications/read-all`, { method: 'POST' });
+    const read = await api<{ data: { read_at: string | null }[] }>(`/notifications`);
+    expect(read.data.every((n) => n.read_at !== null)).toBe(true);
+  });
+
+  it('notifications : lecture d’une notification d’un autre utilisateur refusée', async () => {
+    // Récupère l'id d'une notification du livreur.
+    await loginAs('livreur@demo.test');
+    const mine = await api<{ data: { id: string }[] }>(`/notifications`);
+    const foreignId = mine.data[0]!.id;
+
+    // Le client tente de la marquer lue → 403.
+    await loginAs('client@demo.test');
+    await expect(api(`/notifications/${foreignId}/read`, { method: 'POST' })).rejects.toMatchObject(
+      { status: 403 },
+    );
+  });
+
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);

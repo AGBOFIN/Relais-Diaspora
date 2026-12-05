@@ -1581,6 +1581,137 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/notifications': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mes notifications (offres, étapes, paiements, messages)
+     * @description Générées côté serveur à chaque événement métier et poussées en temps réel sur le canal privé `user.{id}` (événement `.NotificationCreated`).
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['AppNotification'][];
+            };
+          };
+        };
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notifications/{id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Marquer une notification comme lue */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Notification marquée lue */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Notification d'un autre utilisateur */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Notification introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notifications/read-all': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Marquer toutes mes notifications comme lues */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Toutes les notifications marquées lues */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/push/subscriptions': {
     parameters: {
       query?: never;
@@ -1950,6 +2081,20 @@ export interface components {
       /** @enum {string|null} */
       decision?: 'pay' | 'refund' | null;
       motive?: string | null;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    AppNotification: {
+      /** Format: uuid */
+      id?: string;
+      /** @description offer_received, offer_accepted, step, proof, delivered, review, payment, payment_confirmed, dispute, message, provider_decision */
+      type?: string;
+      title?: string;
+      body?: string;
+      /** @description Route interne à ouvrir */
+      link?: string | null;
+      /** Format: date-time */
+      read_at?: string | null;
       /** Format: date-time */
       created_at?: string;
     };

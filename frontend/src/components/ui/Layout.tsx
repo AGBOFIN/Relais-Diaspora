@@ -6,6 +6,7 @@ export interface NavItem {
   label: string;
   icon: string;
   end?: boolean;
+  badge?: number;
 }
 
 export function Layout({ items }: { items: NavItem[] }) {
@@ -30,7 +31,7 @@ export function Layout({ items }: { items: NavItem[] }) {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                     isActive ? 'text-vert' : 'text-gris'
                   }`
                 }
@@ -38,6 +39,15 @@ export function Layout({ items }: { items: NavItem[] }) {
                 <span aria-hidden="true" className="text-lg leading-none">
                   {item.icon}
                 </span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute right-1/2 top-1 flex h-4 min-w-4 -translate-x-1/2 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">
+                    {item.badge > 9 ? '9+' : item.badge}
+                    <span className="sr-only">
+                      {' '}
+                      notification{item.badge > 1 ? 's' : ''} non lue{item.badge > 1 ? 's' : ''}
+                    </span>
+                  </span>
+                )}
                 {item.label}
               </NavLink>
             </li>

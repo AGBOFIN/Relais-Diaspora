@@ -4,9 +4,11 @@ import { Layout, type NavItem } from './components/ui/Layout';
 import { InstallBanner } from './components/ui/InstallBanner';
 import { SkeletonList } from './components/ui/Skeleton';
 import { useAuth } from './lib/auth';
-import { flushOfflineQueue } from './lib/hooks';
+import { flushOfflineQueue, useNotifications } from './lib/hooks';
 import { getEcho, leaveAllChannels, realtimeEnabled } from './lib/realtime';
+import { useUserRealtime } from './lib/useRealtime';
 import { getToken } from './lib/session';
+import { useToast } from './components/ui/Toast';
 import type { Role } from './lib/types';
 
 // Découpage par route (lazy loading) pour la performance.
@@ -75,15 +77,24 @@ const managerNav: NavItem[] = [
   { to: '/profil', label: 'Profil', icon: '◍' },
 ];
 
-function navFor(user: ReturnType<typeof useAuth>['user']): NavItem[] {
-  if (!user) return clientNav;
-  if (user.role === 'provider') return providerNav;
-  if (user.role === 'manager' || user.role === 'admin') return managerNav;
-  return clientNav;
+function navFor(user: ReturnType<typeof useAuth>['user'], unreadNotifications = 0): NavItem[] {
+  const withBadge = (items: NavItem[]): NavItem[] =>
+    items.map((item) =>
+      item.to === '/notifications' ? { ...item, badge: unreadNotifications } : item,
+    );
+  if (!user) return withBadge(clientNav);
+  if (user.role === 'provider') return withBadge(providerNav);
+  if (user.role === 'manager' || user.role === 'admin') return withBadge(managerNav);
+  return withBadge(clientNav);
 }
 
 function AppRoutes() {
   const { user } = useAuth();
+  const toast = useToast();
+  const { data: notifications } = useNotifications();
+  const unreadCount = notifications?.filter((n) => !n.read_at).length ?? 0;
+  // Canal privé user.{id} : toast + notification navigateur temps réel.
+  useUserRealtime(user?.id, (n) => toast(`${n.title} — ${n.body}`));
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
@@ -99,7 +110,7 @@ function AppRoutes() {
         <Route
           element={
             <RequireAuth roles={['client', 'provider', 'manager', 'admin']}>
-              <Layout items={navFor(user)} />
+              <Layout items={navFor(user, unreadCount)} />
             </RequireAuth>
           }
         >
