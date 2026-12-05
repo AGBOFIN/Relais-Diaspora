@@ -49,10 +49,8 @@ async function openMission(page: Page, isProvider: boolean) {
   await expect(page.getByRole('heading', { name: /courses pharmacie/i })).toBeVisible();
 }
 
-test.describe('Parcours complet d\'une mission', () => {
-  test('livraison → paiement séquestré → versement → réception → avis', async ({
-    page,
-  }) => {
+test.describe("Parcours complet d'une mission", () => {
+  test('livraison → paiement séquestré → versement → réception → avis', async ({ page }) => {
     // 1. L'intervenant déclare l'étape « En route »
     await login(page, 'livreur@demo.test');
     await openMission(page, true);
@@ -82,9 +80,7 @@ test.describe('Parcours complet d\'une mission', () => {
     await logout(page);
     await login(page, 'client@demo.test', true);
     await openMission(page, false);
-    await expect(
-      page.getByRole('heading', { name: 'Votre avis', exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Votre avis', exact: true })).toBeVisible();
     await page.getByLabel('Note', { exact: true }).selectOption('5');
     await page.getByLabel('Commentaire (facultatif)').fill('Service rapide et soigné.');
     await page.getByRole('button', { name: "Envoyer l'avis" }).click();
