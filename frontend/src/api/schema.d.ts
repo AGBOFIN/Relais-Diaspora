@@ -1006,7 +1006,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Paiement d'une mission */
+    /** Paiements d'une mission (un par jalon en construction) */
     get: {
       parameters: {
         query: {
@@ -1023,7 +1023,9 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': components['schemas']['Payment'];
+            'application/json': {
+              data?: components['schemas']['Payment'][];
+            };
           };
         };
       };
@@ -1047,6 +1049,8 @@ export interface paths {
           'application/json': {
             /** Format: uuid */
             mission_id: string;
+            /** @description Requis pour les missions « construction » : index du jalon dans request.details.milestones. Les jalons se paient dans l'ordre — le jalon N n'est payable qu'après clôture du N-1. */
+            milestone_index?: number;
           };
         };
       };
@@ -1059,8 +1063,15 @@ export interface paths {
             'application/json': components['schemas']['Payment'];
           };
         };
-        /** @description Paiement déjà existant pour cette mission */
+        /** @description Paiement déjà existant pour cette mission/jalon */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Jalon requis ou invalide */
+        422: {
           headers: {
             [name: string]: unknown;
           };
@@ -1989,6 +2000,13 @@ export interface components {
       proofs?: components['schemas']['Proof'][];
       payment_state?: components['schemas']['PaymentState'];
       review?: components['schemas']['Review'];
+      /** @description Jalons de paiement (missions construction) */
+      milestones?:
+        | {
+            label?: string;
+            amount_xof?: number;
+          }[]
+        | null;
     };
     Review: {
       /** Format: uuid */
@@ -2006,6 +2024,9 @@ export interface components {
       /** Format: uuid */
       mission_id?: string;
       amount_xof?: number;
+      /** @description Index du jalon (missions construction), null sinon */
+      milestone_index?: number | null;
+      milestone_label?: string | null;
       state?: components['schemas']['PaymentState'];
       reference?: string | null;
       /** Format: date-time */

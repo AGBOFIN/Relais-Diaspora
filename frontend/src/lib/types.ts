@@ -122,6 +122,7 @@ export interface MissionDetail extends Mission {
   proofs: Proof[];
   payment_state?: PaymentState | null;
   review?: Review | null;
+  milestones?: { label: string; amount_xof: number }[] | null;
 }
 
 export type PaymentState =
@@ -139,6 +140,8 @@ export interface Payment {
   id: string;
   mission_id: string;
   amount_xof: number;
+  milestone_index?: number | null;
+  milestone_label?: string | null;
   state: PaymentState;
   reference?: string | null;
   created_at: string;
