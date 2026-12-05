@@ -478,7 +478,7 @@ export default function MissionDetail() {
 
       {/* Appel */}
       <Card>
-        <h2 className="mb-2 font-display font-bold text-encre">Appel audio</h2>
+        <h2 className="mb-2 font-display font-bold text-encre">Appel</h2>
         <Link to={`/missions/${mission.id}/appel`}>
           <Button variant="secondary" className="w-full">
             📞 Appeler {mission.counterparty_pseudonym}
