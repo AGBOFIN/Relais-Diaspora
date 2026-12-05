@@ -138,6 +138,10 @@ describe('API simulée (MSW)', () => {
     ).rejects.toMatchObject({ status: 422 });
   });
 
+  // NB : l'upload multipart (POST /missions/:id/proofs) n'est pas testable
+  // en jsdom — FormData/File y sont ceux de jsdom et undici n'émet pas de
+  // vrai multipart/form-data. Couvert par le parcours e2e/navigateur.
+
   it('accès back-office refusé au rôle client', async () => {
     await loginAs('client@demo.test');
     await expect(api(`/manager/alerts`)).rejects.toMatchObject({ status: 403 });

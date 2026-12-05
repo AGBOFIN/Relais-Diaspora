@@ -4,6 +4,7 @@ import {
   useAddStep,
   useConfirmPayment,
   useCreatePayment,
+  useUploadProof,
   useDeliveryCode,
   useDisputePayment,
   useMessages,
@@ -23,6 +24,7 @@ import { ErrorState } from '../components/ui/States';
 import { IconPin } from '../components/ui/icons';
 import { Input, Select } from '../components/ui/Field';
 import { formatXof, formatDateTime } from '../lib/format';
+import { isAcceptedImage, MAX_IMAGE_BYTES } from '../lib/image';
 import { requestTypeLabel } from './MissionsHome';
 import type { MissionStatus, PaymentState } from '../lib/types';
 
@@ -89,6 +91,7 @@ export default function MissionDetail() {
   const disputePayment = useDisputePayment(payment?.id ?? '');
   const verifyCode = useVerifyDeliveryCode(id ?? '');
   const addStep = useAddStep(id ?? '');
+  const uploadProof = useUploadProof(id ?? '');
   const review = useReview(id ?? '');
   const [otp, setOtp] = useState('');
   const [deliveryCode, setDeliveryCode] = useState('');
@@ -295,13 +298,26 @@ export default function MissionDetail() {
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Déclarer une étape</h2>
           <StepForm
-            loading={addStep.isPending}
-            onSubmit={(kind, note) =>
-              addStep.mutate(
-                { kind, ...(note ? { note } : {}) },
-                { onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur') },
-              )
-            }
+            loading={addStep.isPending || uploadProof.isPending}
+            onSubmit={async (kind, note, file) => {
+              try {
+                // La photo part sur /proofs (elle crée l'étape « Preuve déposée ») ;
+                // une étape différente est déclarée en plus si nécessaire.
+                if (file) {
+                  await uploadProof.mutateAsync({ file, note: note || undefined });
+                }
+                if (!file || kind !== 'proof_deposited') {
+                  addStep.mutate(
+                    { kind, ...(note ? { note } : {}) },
+                    {
+                      onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+                    },
+                  );
+                }
+              } catch (e) {
+                setActionError(e instanceof ApiError ? e.message : 'Envoi impossible. Réessayez.');
+              }
+            }}
           />
           {payment?.state === 'attente_confirmation' && (
             <div className="mt-3 border-t border-ligne pt-3">
@@ -475,18 +491,36 @@ function StepForm({
   onSubmit,
   loading,
 }: {
-  onSubmit: (kind: string, note: string) => void;
+  onSubmit: (kind: string, note: string, file: File | null) => void;
   loading: boolean;
 }) {
   const [kind, setKind] = useState('in_progress');
   const [note, setNote] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
+
+  function pickFile(f: File | null) {
+    setFileError('');
+    if (!f) return setFile(null);
+    if (!isAcceptedImage(f)) {
+      setFileError('Format accepté : JPEG, PNG ou WebP.');
+      return;
+    }
+    if (f.size > MAX_IMAGE_BYTES) {
+      setFileError('Image trop lourde (max 5 Mo avant compression).');
+      return;
+    }
+    setFile(f);
+  }
+
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(kind, note);
+        onSubmit(kind, note, file);
         setNote('');
+        setFile(null);
       }}
     >
       <Select
@@ -502,10 +536,39 @@ function StepForm({
         ]}
       />
       <Input label="Note (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ligne bg-creme px-4 text-sm text-gris">
-        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" />
-        📎 Joindre une photo / reçu (JPEG, PNG, WebP — max 5 Mo)
-      </label>
+      <div className="flex flex-col gap-2">
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ligne bg-creme px-4 text-sm text-gris">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+          />
+          {file ? '📎 Changer la photo / reçu' : '📎 Joindre une photo / reçu'}
+        </label>
+        {file && (
+          <p className="flex items-center justify-between rounded-xl bg-creme px-3 py-2 text-xs text-encre">
+            <span className="truncate">
+              {file.name} · {(file.size / 1024).toFixed(0)} Ko
+            </span>
+            <button
+              type="button"
+              className="ml-2 font-semibold text-vert"
+              onClick={() => setFile(null)}
+            >
+              Retirer
+            </button>
+          </p>
+        )}
+        <p className="text-xs text-gris">
+          JPEG, PNG ou WebP — 5 Mo max. Les métadonnées (EXIF/GPS) sont supprimées avant envoi.
+        </p>
+        {fileError && (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {fileError}
+          </p>
+        )}
+      </div>
       <Button type="submit" loading={loading}>
         Déclarer l'étape
       </Button>
