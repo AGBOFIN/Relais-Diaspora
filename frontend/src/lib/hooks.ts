@@ -503,4 +503,24 @@ export function useManagerUsers(enabled: boolean) {
   });
 }
 
+export function useUpdateUserStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      status,
+      motive,
+    }: {
+      id: string;
+      status: 'active' | 'restricted';
+      motive?: string;
+    }) =>
+      api<import('./types').User>(`/manager/users/${id}/status`, {
+        method: 'PATCH',
+        body: { status, ...(motive ? { motive } : {}) },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['manager-users'] }),
+  });
+}
+
 export { TOKEN_KEY };

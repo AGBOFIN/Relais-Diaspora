@@ -6,6 +6,7 @@ import {
   useManagerUsers,
   usePendingProviders,
   useResolveDispute,
+  useUpdateUserStatus,
   useValidateProvider,
 } from '../lib/hooks';
 import { ApiError } from '../lib/api';
@@ -15,7 +16,7 @@ import { Textarea } from '../components/ui/Field';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { formatXof, formatDateTime } from '../lib/format';
-import type { Role } from '../lib/types';
+import type { Role, UserStatus } from '../lib/types';
 
 type Tab = 'providers' | 'alerts' | 'disputes' | 'users';
 
@@ -236,25 +237,93 @@ const ROLE_LABEL: Record<Role, string> = {
   admin: 'Administrateur',
 };
 
+const STATUS_LABEL: Record<UserStatus, string> = {
+  active: 'Actif',
+  pending: 'En attente',
+  restricted: 'Restreint',
+};
+
 function UsersTab() {
+  const { user: me } = useAuth();
   const { data: users, isLoading, isError, refetch } = useManagerUsers(true);
+  const updateStatus = useUpdateUserStatus();
+  const [error, setError] = useState('');
+
+  function setStatus(id: string, status: 'active' | 'restricted') {
+    setError('');
+    let motive: string | undefined;
+    if (status === 'restricted') {
+      const input = window.prompt('Motif de la restriction (10 caractères min.) :');
+      if (input === null) return;
+      motive = input;
+    }
+    updateStatus.mutate(
+      { id, status, ...(motive !== undefined ? { motive } : {}) },
+      { onError: (e) => setError(e instanceof ApiError ? e.message : 'Erreur') },
+    );
+  }
+
   if (isLoading) return <SkeletonList rows={4} />;
   if (isError) return <ErrorState onRetry={() => void refetch()} />;
   return (
-    <ul className="flex flex-col gap-2">
-      {users?.map((u) => (
-        <li key={u.id}>
-          <Card className="flex items-center justify-between">
-            <div>
-              <p className="font-semibold text-encre">{u.pseudonym}</p>
-              <p className="text-xs text-gris">{u.status}</p>
-            </div>
-            <Tag tone={u.role === 'admin' ? 'rouge' : u.role === 'manager' ? 'or' : 'vert'}>
-              {ROLE_LABEL[u.role]}
-            </Tag>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-gris">
+        Restreindre un compte bloque ses actions (demandes, offres, messages, paiements) — utilisé
+        en cas de récidive de détection de contacts.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {users?.map((u) => {
+          const isSelf = u.id === me?.id;
+          const restrictable = u.role === 'client' || u.role === 'provider';
+          return (
+            <li key={u.id}>
+              <Card className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-encre">{u.pseudonym}</p>
+                  <p className="text-xs text-gris">{u.status}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Tag
+                    tone={
+                      u.status === 'restricted' ? 'rouge' : u.status === 'pending' ? 'or' : 'vert'
+                    }
+                  >
+                    {STATUS_LABEL[u.status]}
+                  </Tag>
+                  <Tag tone={u.role === 'admin' ? 'rouge' : u.role === 'manager' ? 'or' : 'vert'}>
+                    {ROLE_LABEL[u.role]}
+                  </Tag>
+                  {restrictable &&
+                    !isSelf &&
+                    u.status !== 'pending' &&
+                    (u.status === 'restricted' ? (
+                      <Button
+                        variant="secondary"
+                        loading={updateStatus.isPending}
+                        onClick={() => setStatus(u.id, 'active')}
+                      >
+                        Réactiver
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        loading={updateStatus.isPending}
+                        onClick={() => setStatus(u.id, 'restricted')}
+                      >
+                        Restreindre
+                      </Button>
+                    ))}
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
