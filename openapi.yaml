@@ -628,6 +628,17 @@ paths:
       responses:
         '200': { description: Litige tranché }
         '403': { description: Rôle responsable requis }
+  /manager/supervision:
+    get:
+      tags: [backoffice]
+      summary: Supervision — indicateurs agrégés et journal de détection (US18)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supervision' }
+        '403': { description: Rôle responsable requis }
   /manager/users:
     get:
       tags: [backoffice]
@@ -976,6 +987,51 @@ components:
         decision: { type: string, nullable: true, enum: [pay, refund] }
         motive: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
+
+    DetectionEvent:
+      type: object
+      description: Événement du journal de détection (texte normalisé, jamais le brut)
+      properties:
+        id: { type: string, format: uuid }
+        user_pseudonym: { type: string }
+        mission_id: { type: string, format: uuid, nullable: true }
+        normalized: { type: string }
+        rule_hits:
+          type: array
+          items: { type: string }
+        score: { type: integer }
+        decision: { type: string, enum: [masked, blocked] }
+        created_at: { type: string, format: date-time }
+
+    SupervisionStats:
+      type: object
+      properties:
+        users_total: { type: integer }
+        users_active: { type: integer }
+        users_restricted: { type: integer }
+        requests_open: { type: integer }
+        missions_active: { type: integer }
+        payments_sequestre_xof: { type: integer }
+        payments_cloture_xof: { type: integer }
+        alerts_open: { type: integer }
+        disputes_open: { type: integer }
+        detections_7d: { type: integer }
+
+    Supervision:
+      type: object
+      properties:
+        stats: { $ref: '#/components/schemas/SupervisionStats' }
+        detections:
+          type: array
+          items: { $ref: '#/components/schemas/DetectionEvent' }
+        risky_users:
+          type: array
+          items:
+            type: object
+            properties:
+              user_pseudonym: { type: string }
+              detections: { type: integer }
+              last_score: { type: integer }
 
     Error:
       type: object
