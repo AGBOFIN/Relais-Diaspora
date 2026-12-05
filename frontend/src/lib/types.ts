@@ -122,6 +122,7 @@ export interface MissionDetail extends Mission {
   proofs: Proof[];
   payment_state?: PaymentState | null;
   review?: Review | null;
+  request?: Request | null;
 }
 
 export type PaymentState =

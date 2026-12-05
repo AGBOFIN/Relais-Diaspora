@@ -10,6 +10,7 @@ import { ErrorState, EmptyState } from '../components/ui/States';
 import { useAuth } from '../lib/auth';
 import { formatXof, formatDelay } from '../lib/format';
 import { requestTypeLabel } from './MissionsHome';
+import { RequestDetailsCard } from '../components/RequestDetailsCard';
 
 export default function RequestOffers() {
   const { id } = useParams<{ id: string }>();
@@ -63,6 +64,8 @@ export default function RequestOffers() {
           </p>
         )}
       </div>
+
+      {request && <RequestDetailsCard request={request} />}
 
       {isLoading && <SkeletonList rows={3} />}
       {isError && <ErrorState onRetry={() => void refetch()} />}

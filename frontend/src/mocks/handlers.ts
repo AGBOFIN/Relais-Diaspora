@@ -358,8 +358,10 @@ export const handlers = [
       price_xof: offer.price_xof,
       counterparty_pseudonym: offer.provider_pseudonym,
       my_role: 'client' as const,
-      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : null,
-      request: r,
+      // Le lieu est révélé aux deux parties une fois l'offre choisie :
+      // adresse exacte pour une maison, point de livraison sinon.
+      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : (r.location ?? null),
+      request: (({ client_id: _cid, ...reqRest }) => reqRest)(r),
       steps: [
         missionStep('published', 'Demande publiée', r.created_at),
         missionStep(
@@ -436,6 +438,11 @@ export const handlers = [
         : (db.users.get(m.client_id)?.pseudonym ?? ''),
       my_role: isClient ? 'client' : 'provider',
       payment_state: payment?.state ?? null,
+      request: m.request
+        ? (({ client_id: _cid, ...reqRest }) => reqRest)(
+            m.request as ApiRequest & { client_id?: string },
+          )
+        : null,
       review: review
         ? {
             id: review.id,
