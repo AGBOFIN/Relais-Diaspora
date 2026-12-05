@@ -17,7 +17,7 @@ test.describe('Parcours client', () => {
 
     await page.waitForURL('**/missions');
     await expect(page.getByRole('heading', { name: 'Mes missions' })).toBeVisible();
-    await expect(page.getByText('Courses pharmacie')).toBeVisible();
+    await expect(page.getByText('Courses pharmacie', { exact: true })).toBeVisible();
   });
 
   test('message avec coordonnées → masqué par le serveur', async ({ page }) => {
@@ -30,7 +30,7 @@ test.describe('Parcours client', () => {
     await page.waitForURL('**/missions');
 
     // Ouvrir la mission en cours
-    await page.getByText('Courses pharmacie').click();
+    await page.getByText('Courses pharmacie', { exact: true }).click();
     await expect(page.getByRole('heading', { name: /courses pharmacie/i })).toBeVisible();
 
     // Politique affichée avant le premier message
