@@ -2,7 +2,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { handlers } from '../mocks/handlers';
 import { resetDb } from '../mocks/db';
-import { setSession } from '../lib/session';
+import { getSession, setSession } from '../lib/session';
 import { api } from '../lib/api';
 
 const server = setupServer(...handlers);
@@ -390,6 +390,17 @@ describe('API simulée (MSW)', () => {
     await expect(
       api(`/missions/${missionId}/messages`, { method: 'POST', body: { body: 'Encore un essai' } }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('session : persistée en sessionStorage et purgée à la déconnexion', async () => {
+    await loginAs('client@demo.test');
+    const raw = sessionStorage.getItem('relais-diaspora.session');
+    expect(raw).toBeTruthy();
+    expect(raw).toContain('demo-token');
+
+    setSession(null);
+    expect(sessionStorage.getItem('relais-diaspora.session')).toBeNull();
+    expect(getSession()).toBeNull();
   });
 
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {

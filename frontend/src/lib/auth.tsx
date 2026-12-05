@@ -2,11 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { getSession, setSession, subscribeSession } from './session';
 import type { AuthChallenge, Session, User } from './types';
 
@@ -37,6 +38,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // useSyncExternalStore : la session (module-level) notifie React à chaque
   // setSession → user/isAuthenticated restent toujours à jour.
   const session = useSyncExternalStore(subscribeSession, getSession, getSession);
+
+  // Revalidation au démarrage : la session persistée (sessionStorage) est
+  // vérifiée via /auth/me. Un 401/403 la purge ; une erreur réseau
+  // (hors ligne) la conserve pour la lecture du cache.
+  useEffect(() => {
+    if (!getSession()) return;
+    void api<User>('/auth/me')
+      .then((user) => {
+        const s = getSession();
+        if (s) setSession({ ...s, user });
+      })
+      .catch((e) => {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          setSession(null);
+        }
+      });
+    // Une seule fois au montage : la session est lue directement.
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     return api<AuthChallenge>('/auth/login', {
