@@ -1,0 +1,3 @@
+# Aucune dépendance externe : bibliothèque standard Python uniquement.
+# Pour les tests : python -m unittest discover -s tests
+# Optionnel (API réelle) : fastapi, uvicorn — non requis pour le corpus.
