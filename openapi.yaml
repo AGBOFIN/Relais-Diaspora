@@ -642,6 +642,36 @@ paths:
       responses:
         '200': { description: Litige tranché }
         '403': { description: Rôle responsable requis }
+  /manager/users/{id}/status:
+    patch:
+      tags: [backoffice]
+      summary: Restreindre ou réactiver un compte (administrateur)
+      description: >
+        `restricted` bloque les actions métier (demandes, offres, messages,
+        paiements) — utilisé en cas de récidive de détection de contacts.
+        Motif obligatoire (≥ 10 caractères) pour restreindre ; journalisé.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, restricted] }
+                motive: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { description: Rôle administrateur requis, ou compte non restreignable }
+        '404': { description: Utilisateur introuvable }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /manager/users:
     get:
       tags: [backoffice]

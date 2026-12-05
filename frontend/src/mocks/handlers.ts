@@ -60,6 +60,56 @@ function forbidden(msg = 'Action non autorisée pour ce rôle.') {
   return json({ message: msg }, 403);
 }
 
+// Compte restreint (récidive) : les actions métier sont bloquées,
+// la consultation reste possible.
+function restrictedError() {
+  return json({ message: 'Votre compte est restreint. Contactez le support.' }, 403);
+}
+
+// Journalise une restriction/réactivation (traçabilité des décisions).
+function logRestriction(
+  target: StoredUser,
+  action: 'restricted' | 'reactivated',
+  motive: string | null,
+  actorPseudonym: string,
+): void {
+  db.restrictions.push({
+    id: uuid(),
+    user_id: target.id,
+    user_pseudonym: target.pseudonym,
+    action,
+    motive,
+    actor_pseudonym: actorPseudonym,
+    created_at: new Date().toISOString(),
+  });
+}
+
+// Récidive : ≥3 détections de contact sous 7 jours → restriction automatique.
+function recordDetection(user: StoredUser): void {
+  const weekAgo = Date.now() - 7 * 24 * 3600_000;
+  const hits = (db.detectionCount.get(user.id) ?? []).filter((t) => t > weekAgo);
+  hits.push(Date.now());
+  db.detectionCount.set(user.id, hits);
+  if (hits.length >= 3 && user.status !== 'restricted') {
+    user.status = 'restricted';
+    db.alerts.push({
+      id: uuid(),
+      user_pseudonym: user.pseudonym,
+      kind: 'repeated_detection',
+      score: hits.length,
+      decision: 'restricted',
+      status: 'open',
+      created_at: new Date().toISOString(),
+    });
+    logRestriction(
+      user,
+      'restricted',
+      'Récidive : 3 détections de coordonnées sous 7 jours.',
+      'system',
+    );
+  }
+}
+
 function validation(errors: Record<string, string[]>) {
   return json({ message: 'Les données envoyées sont invalides.', errors }, 422);
 }
@@ -257,6 +307,7 @@ export const handlers = [
   http.post(`${API}/requests`, async ({ request }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     if (user.role !== 'client') return forbidden('Seul un client peut publier une demande.');
     const body = (await request.json()) as Record<string, unknown>;
     const errors: Record<string, string[]> = {};
@@ -308,6 +359,7 @@ export const handlers = [
   http.post(`${API}/requests/:id/offers`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     if (user.role !== 'provider') return forbidden('Rôle intervenant requis.');
     const profile = [...db.providerProfiles.values()].find(
       (p) => p.user_id === user.id && p.status === 'validated',
@@ -352,6 +404,7 @@ export const handlers = [
   http.post(`${API}/requests/:id/choose-offer`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const r = db.requests.get(String(params.id));
     if (!r) return json({ message: 'Demande introuvable.' }, 404);
     if (r.client_id !== user.id) return forbidden('Seul le client peut choisir une offre.');
@@ -490,6 +543,7 @@ export const handlers = [
   http.post(`${API}/missions/:id/steps`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const m = db.missions.get(String(params.id));
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
     if (m.provider_id !== user.id) return forbidden("Seul l'intervenant déclare les étapes.");
@@ -533,6 +587,7 @@ export const handlers = [
   http.post(`${API}/missions/:id/proofs`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const m = db.missions.get(String(params.id));
     if (!m || m.provider_id !== user.id) return forbidden("Seul l'intervenant dépose des preuves.");
     const form = await request.formData();
@@ -686,6 +741,7 @@ export const handlers = [
   http.post(`${API}/missions/:id/messages`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const m = db.missions.get(String(params.id));
     if (!m) return json({ message: 'Mission introuvable.' }, 404);
     if (m.client_id !== user.id && m.provider_id !== user.id)
@@ -707,6 +763,7 @@ export const handlers = [
     };
 
     if (detection.score > 0) {
+      recordDetection(user);
       const kind = detection.blocked ? 'blocked_message' : 'masked_message';
       db.alerts.push({
         id: uuid(),
@@ -743,6 +800,7 @@ export const handlers = [
   http.post(`${API}/payments`, async ({ request }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const idem = request.headers.get('Idempotency-Key');
     if (!idem) return json({ message: 'En-tête Idempotency-Key requis.' }, 422);
     if (db.idempotency.has(idem)) return json(db.idempotency.get(idem) as JsonBodyType, 201);
@@ -956,6 +1014,7 @@ export const handlers = [
   http.post(`${API}/providers/me/profile`, async ({ request }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
     const form = await request.formData();
     const kind = String(form.get('kind') ?? '');
     const doc = form.get('fictive_doc') as File | null;
@@ -1086,6 +1145,31 @@ export const handlers = [
       if (n.user_id === user.id && !n.read_at) n.read_at = nowIso;
     }
     return json({ message: 'Notifications marquées lues.' });
+  }),
+
+  http.patch(`${API}/manager/users/:id/status`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user || user.role !== 'admin') return forbidden('Rôle administrateur requis.');
+    const target = db.users.get(String(params.id));
+    if (!target) return json({ message: 'Utilisateur introuvable.' }, 404);
+    if (target.id === user.id) return forbidden('Vous ne pouvez pas modifier votre propre compte.');
+    if (!['client', 'provider'].includes(target.role))
+      return forbidden('Seuls les comptes client/intervenant sont restreignables.');
+
+    const body = (await request.json()) as { status?: string; motive?: string };
+    if (body.status !== 'active' && body.status !== 'restricted')
+      return validation({ status: ['Statut invalide (active|restricted).'] });
+    if (body.status === 'restricted' && (body.motive ?? '').trim().length < 10)
+      return validation({ motive: ['Motif de 10 caractères minimum.'] });
+
+    target.status = body.status;
+    logRestriction(
+      target,
+      body.status === 'restricted' ? 'restricted' : 'reactivated',
+      body.motive?.trim() || null,
+      user.pseudonym,
+    );
+    return json(publicUser(target));
   }),
 
   // ===== PUSH =====
