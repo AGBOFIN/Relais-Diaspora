@@ -1,4 +1,5 @@
 // Hooks TanStack Query par ressource. Toute la logique d'appel API vit ici.
+import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, newIdempotencyKey } from './api';
 import { getSession } from './session';
@@ -142,6 +143,24 @@ export function useMission(id: string | undefined) {
     // Revalidation légère : le temps réel (Echo) ou le focus rafraîchit.
     refetchOnWindowFocus: true,
   });
+}
+
+// État réseau réactif (événements online/offline du navigateur).
+function subscribeOnline(cb: () => void): () => void {
+  window.addEventListener('online', cb);
+  window.addEventListener('offline', cb);
+  return () => {
+    window.removeEventListener('online', cb);
+    window.removeEventListener('offline', cb);
+  };
+}
+
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
 }
 
 export function useMissionOffline(id: string | undefined) {
