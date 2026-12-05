@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:e2e": "playwright test",
+    "test:lighthouse": "node scripts/lighthouse-a11y.mjs",
     "api:types": "openapi-typescript ../openapi.yaml -o src/api/schema.d.ts",
     "msw:init": "msw init public/ --save"
   },
@@ -45,6 +46,7 @@
     "eslint-plugin-react-refresh": "0.4.24",
     "globals": "16.4.0",
     "jsdom": "27.0.0",
+    "lighthouse": "^13.7.0",
     "msw": "2.12.4",
     "openapi-typescript": "7.10.1",
     "prettier": "3.6.2",

@@ -119,9 +119,14 @@ const CONTACT_PATTERNS: { re: RegExp; label: string }[] = [
   { re: /[\w.+-]+@[\w-]+\.[\w.]+/, label: 'e-mail' },
   { re: /https?:\/\/|www\./i, label: 'lien' },
   { re: /(\+|00)?\d[\d\s.-]{7,}\d/, label: 'numéro de téléphone' },
-  { re: /whats\s?app|telegram|facebook|instagram|signal/i, label: 'application de contact' },
-  { re: /hors de (l'|la |le )?(appli|application|plateforme|site)/i, label: 'contournement' },
-  { re: /en (dehors|hors) (de |d'|la )?(l'appli|la plateforme|le site)/i, label: 'contournement' },
+  {
+    re: /whats\s?app|\btelegram\b|\bfacebook\b|\binstagram\b|\binsta\b|\btiktok\b|\bsnapchat\b|\bdiscord\b|\bsignal\b/i,
+    label: 'application de contact',
+  },
+  {
+    re: /(hors|en dehors)\s+(de\s+|du\s+|des\s+|de la\s+|d'|l'|la\s+|le\s+)?(l'appli|l'application|la plateforme|le site|plateforme|site)/i,
+    label: 'contournement',
+  },
 ];
 
 export function detectContact(body: string): { blocked: boolean; score: number } {
