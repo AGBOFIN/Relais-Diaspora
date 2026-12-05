@@ -2,7 +2,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { handlers } from '../mocks/handlers';
 import { resetDb } from '../mocks/db';
-import { setSession } from '../lib/session';
+import { getSession, setSession } from '../lib/session';
 import { api } from '../lib/api';
 
 const server = setupServer(...handlers);
@@ -194,6 +194,17 @@ describe('API simulée (MSW)', () => {
     // La note moyenne de l'intervenant remonte via /auth/me.
     const session = await loginAs('livreur@demo.test');
     expect(session.user).toMatchObject({ rating_avg: 4.5 });
+  });
+
+  it('session : persistée en sessionStorage et purgée à la déconnexion', async () => {
+    await loginAs('client@demo.test');
+    const raw = sessionStorage.getItem('relais-diaspora.session');
+    expect(raw).toBeTruthy();
+    expect(raw).toContain('demo-token');
+
+    setSession(null);
+    expect(sessionStorage.getItem('relais-diaspora.session')).toBeNull();
+    expect(getSession()).toBeNull();
   });
 
   it('GET /missions/:id ne fuit ni email ni téléphone', async () => {

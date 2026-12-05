@@ -8,6 +8,8 @@ import {
   useDisputePayment,
   useMessages,
   useMission,
+  useMissionOffline,
+  useOnline,
   usePayment,
   useReview,
   useSendMessage,
@@ -72,7 +74,13 @@ function stepsFromMission(
 
 export default function MissionDetail() {
   const { id } = useParams<{ id: string }>();
-  const { data: mission, isLoading, isError, refetch } = useMission(id);
+  const online = useOnline();
+  const { data: missionLive, isLoading, refetch } = useMission(id);
+  // Hors connexion : repli sur la copie IndexedDB (mise en cache à la
+  // dernière consultation en ligne).
+  const { data: missionCached } = useMissionOffline(online ? undefined : id);
+  const mission = missionLive ?? missionCached;
+  const offlineView = !online && !!missionCached && !missionLive;
   useMissionRealtime(id);
   const { data: payment } = usePayment(id);
   const { data: messages } = useMessages(id);
@@ -107,10 +115,17 @@ export default function MissionDetail() {
     !!mission && isClient && mission.status === 'en_route',
   );
 
-  if (isLoading) return <SkeletonList rows={6} />;
-  if (isError || !mission)
+  if (isLoading && !mission) return <SkeletonList rows={6} />;
+  if (!mission)
     return (
-      <ErrorState message="Mission introuvable ou accès refusé." onRetry={() => void refetch()} />
+      <ErrorState
+        message={
+          online
+            ? 'Mission introuvable ou accès refusé.'
+            : 'Cette mission n’est pas en cache. Connectez-vous une fois avec réseau pour la précharger.'
+        }
+        onRetry={() => void refetch()}
+      />
     );
 
   async function sendChat() {
@@ -178,6 +193,11 @@ export default function MissionDetail() {
         {mission.address && (
           <p className="mt-1 rounded-xl bg-or/15 px-3 py-2 text-sm font-medium text-encre">
             <IconPin className="mr-1 inline h-4 w-4 align-[-2px]" /> Adresse : {mission.address}
+          </p>
+        )}
+        {offlineView && (
+          <p className="mt-2">
+            <Tag tone="or">Hors connexion — version en cache</Tag>
           </p>
         )}
       </div>
