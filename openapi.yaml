@@ -437,16 +437,25 @@ paths:
             schema:
               type: object
               required: [mission_id]
-              properties: { mission_id: { type: string, format: uuid } }
+              properties:
+                mission_id: { type: string, format: uuid }
+                milestone_index:
+                  type: integer
+                  minimum: 0
+                  description: >
+                    Requis pour les missions « construction » : index du jalon
+                    dans request.details.milestones. Les jalons se paient dans
+                    l'ordre — le jalon N n'est payable qu'après clôture du N-1.
       responses:
         '201':
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
-        '409': { description: Paiement déjà existant pour cette mission }
+        '409': { description: Paiement déjà existant pour cette mission/jalon }
+        '422': { description: Jalon requis ou invalide }
     get:
       tags: [payments]
-      summary: Paiement d'une mission
+      summary: Paiements d'une mission (un par jalon en construction)
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: mission_id, in: query, required: true, schema: { type: string, format: uuid } }
@@ -454,7 +463,12 @@ paths:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Payment' }
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Payment' }
   /payments/{id}/confirm:
     post:
       tags: [payments]
@@ -933,6 +947,15 @@ components:
               items: { $ref: '#/components/schemas/Proof' }
             payment_state: { $ref: '#/components/schemas/PaymentState', nullable: true }
             review: { $ref: '#/components/schemas/Review', nullable: true }
+            milestones:
+              type: array
+              nullable: true
+              description: Jalons de paiement (missions construction)
+              items:
+                type: object
+                properties:
+                  label: { type: string }
+                  amount_xof: { type: integer }
 
     Review:
       type: object
@@ -949,6 +972,11 @@ components:
         id: { type: string, format: uuid }
         mission_id: { type: string, format: uuid }
         amount_xof: { type: integer }
+        milestone_index:
+          type: integer
+          nullable: true
+          description: Index du jalon (missions construction), null sinon
+        milestone_label: { type: string, nullable: true }
         state: { $ref: '#/components/schemas/PaymentState' }
         reference: { type: string, nullable: true }
         created_at: { type: string, format: date-time }

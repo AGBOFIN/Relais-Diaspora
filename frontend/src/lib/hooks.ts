@@ -368,10 +368,11 @@ export async function flushOfflineQueue(): Promise<number> {
 }
 
 // ---------- Paiements ----------
-export function usePayment(missionId: string | undefined) {
+export function usePayments(missionId: string | undefined) {
   return useQuery({
     queryKey: ['payments', missionId],
-    queryFn: () => api<Payment>(`/payments?mission_id=${missionId}`),
+    queryFn: () => api<{ data: Payment[] }>(`/payments?mission_id=${missionId}`),
+    select: (d) => d.data,
     enabled: !!missionId,
   });
 }
@@ -379,12 +380,15 @@ export function usePayment(missionId: string | undefined) {
 export function useCreatePayment(missionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    mutationFn: ({ milestone_index }: { milestone_index?: number } = {}) =>
       api<Payment>('/payments', {
         method: 'POST',
-        body: { mission_id: missionId },
+        body: {
+          mission_id: missionId,
+          ...(milestone_index !== undefined ? { milestone_index } : {}),
+        },
         // Clé stable par intention : un double clic = une seule clé = un seul paiement.
-        idempotencyKey: `pay-${missionId}-${crypto.randomUUID()}`,
+        idempotencyKey: `pay-${missionId}-${milestone_index ?? 'global'}-${crypto.randomUUID()}`,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payments', missionId] }),
   });
