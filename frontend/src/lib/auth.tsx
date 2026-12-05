@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api';
 import { getSession, setSession, subscribeSession } from './session';
 import type { AuthChallenge, Session, User } from './types';
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // useSyncExternalStore : la session (module-level) notifie React à chaque
   // setSession → user/isAuthenticated restent toujours à jour.
   const session = useSyncExternalStore(subscribeSession, getSession, getSession);
+  const qc = useQueryClient();
 
   // Revalidation au démarrage : la session persistée (sessionStorage) est
   // vérifiée via /auth/me. Un 401/403 la purge ; une erreur réseau
@@ -68,14 +70,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return api<AuthChallenge>('/auth/register', { method: 'POST', body: input });
   }, []);
 
-  const verifyOtp = useCallback(async (challengeId: string, code: string) => {
-    const session = await api<Session>('/auth/otp/verify', {
-      method: 'POST',
-      body: { challenge_id: challengeId, code },
-    });
-    setSession(session);
-    return session;
-  }, []);
+  const verifyOtp = useCallback(
+    async (challengeId: string, code: string) => {
+      const session = await api<Session>('/auth/otp/verify', {
+        method: 'POST',
+        body: { challenge_id: challengeId, code },
+      });
+      setSession(session);
+      // Nouvelle session : le cache React Query peut contenir les données
+      // d'un compte précédent (même clé ['missions', id]) — on le purge.
+      qc.clear();
+      return session;
+    },
+    [qc],
+  );
 
   const resendOtp = useCallback(async (challengeId: string) => {
     return api<AuthChallenge>('/auth/otp/resend', {
@@ -89,8 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api('/auth/logout', { method: 'POST' });
     } finally {
       setSession(null);
+      qc.clear();
     }
-  }, []);
+  }, [qc]);
 
   const refreshUser = useCallback(async () => {
     if (!getSession()) return;

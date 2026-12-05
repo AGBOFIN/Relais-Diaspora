@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
+  // 1 worker : les tests partagent le serveur de dev MSW et la machine de
+  // dev est lente (OneDrive) — le parallélisme fait échouer les clics
+  // Playwright (élément jamais « stable » assez longtemps).
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
