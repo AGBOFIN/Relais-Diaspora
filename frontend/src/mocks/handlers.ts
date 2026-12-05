@@ -646,6 +646,35 @@ export const handlers = [
     return json(step, 201);
   }),
 
+  // Compte rendu post-intervention (services/maison) : déposé une fois
+  // par l'intervenant, visible par les deux parties.
+  http.post(`${API}/missions/:id/report`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.provider_id !== user.id) return forbidden("Seul l'intervenant dépose un compte rendu.");
+    if (m.report) return json({ message: 'Un compte rendu existe déjà pour cette mission.' }, 409);
+    if (['confirmee', 'annulee', 'livree'].includes(m.status))
+      return json({ message: 'La mission est déjà clôturée côté livraison.' }, 409);
+
+    const body = (await request.json()) as { body?: string };
+    const text = (body.body ?? '').trim();
+    if (text.length < 10) return validation({ body: ['10 caractères minimum.'] });
+    if (text.length > 2000) return validation({ body: ['2000 caractères maximum.'] });
+
+    m.report = { body: text, created_at: new Date().toISOString() };
+    notify(
+      m.client_id,
+      'step',
+      'Compte rendu disponible',
+      `${user.pseudonym} a déposé le compte rendu de « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
+    return json(m.report, 201);
+  }),
+
   http.post(`${API}/missions/:id/proofs`, async ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);

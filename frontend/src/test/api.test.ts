@@ -483,4 +483,46 @@ describe('API simulée (MSW)', () => {
     await api(`/auth/me`, { method: 'DELETE' });
     await expect(api(`/auth/me`)).rejects.toMatchObject({ status: 401 });
   });
+
+  it('compte rendu : déposé une fois par l’intervenant, visible dans la mission', async () => {
+    // Mission seedée du livreur (en cours).
+    await loginAs('livreur@demo.test');
+    const missions = await api<{ data: { id: string }[] }>(`/missions?role=provider`);
+    const missionId = missions.data[0]!.id;
+
+    // Le client ne peut pas déposer.
+    await loginAs('client@demo.test');
+    await expect(
+      api(`/missions/${missionId}/report`, {
+        method: 'POST',
+        body: { body: 'Client ne doit pas.' },
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // Trop court → 422.
+    await loginAs('livreur@demo.test');
+    await expect(
+      api(`/missions/${missionId}/report`, { method: 'POST', body: { body: 'court' } }),
+    ).rejects.toMatchObject({ status: 422 });
+
+    // Dépôt valide → visible dans le détail pour les deux parties.
+    const report = await api<{ body: string }>(`/missions/${missionId}/report`, {
+      method: 'POST',
+      body: { body: 'Robinetterie remplacée, test OK.' },
+    });
+    expect(report.body).toContain('Robinetterie');
+
+    await loginAs('client@demo.test');
+    const detail = await api<{ report: { body: string } | null }>(`/missions/${missionId}`);
+    expect(detail.report?.body).toContain('Robinetterie');
+
+    // Un second dépôt → 409.
+    await loginAs('livreur@demo.test');
+    await expect(
+      api(`/missions/${missionId}/report`, {
+        method: 'POST',
+        body: { body: 'Un second compte rendu.' },
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
 });

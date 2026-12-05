@@ -124,6 +124,7 @@ export interface MissionDetail extends Mission {
   review?: Review | null;
   milestones?: { label: string; amount_xof: number }[] | null;
   request?: Request | null;
+  report?: { body: string; created_at: string } | null;
 }
 
 export type PaymentState =

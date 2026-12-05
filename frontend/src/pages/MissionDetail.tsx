@@ -14,6 +14,7 @@ import {
   usePayments,
   useReview,
   useSendMessage,
+  useSubmitReport,
   useVerifyDeliveryCode,
 } from '../lib/hooks';
 import { ApiError, API_BASE } from '../lib/api';
@@ -25,7 +26,7 @@ import { SkeletonList } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/States';
 import { RequestDetailsCard } from '../components/RequestDetailsCard';
 import { IconPin } from '../components/ui/icons';
-import { Input, Select } from '../components/ui/Field';
+import { Input, Select, Textarea } from '../components/ui/Field';
 import { formatXof, formatDateTime } from '../lib/format';
 import { isAcceptedImage, MAX_IMAGE_BYTES } from '../lib/image';
 import { requestTypeLabel } from './MissionsHome';
@@ -128,6 +129,13 @@ export default function MissionDetail() {
   const [codeError, setCodeError] = useState('');
   const [rating, setRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [reportText, setReportText] = useState('');
+  const submitReport = useSubmitReport(id ?? '');
+  // Compte rendu attendu pour les services et le gardiennage de maison.
+  const reportExpected = !!(
+    mission?.request?.details?.report_expected || mission?.request?.details?.report_with_photos
+  );
+  const reportClosable = !['confirmee', 'annulee', 'livree'].includes(mission?.status ?? '');
   const [actionError, setActionError] = useState('');
 
   const steps = useMemo(
@@ -230,6 +238,55 @@ export default function MissionDetail() {
       </div>
 
       {mission.request && <RequestDetailsCard request={mission.request} />}
+
+      {/* Compte rendu post-intervention */}
+      {(mission.report || (reportExpected && reportClosable)) && (
+        <Card>
+          <h2 className="mb-2 font-display font-bold text-encre">Compte rendu</h2>
+          {mission.report ? (
+            <div className="rounded-xl bg-creme p-3">
+              <p className="whitespace-pre-line text-sm text-encre">{mission.report.body}</p>
+              <p className="mt-2 text-xs text-gris">
+                Déposé le {formatDateTime(mission.report.created_at)}
+              </p>
+            </div>
+          ) : isProvider ? (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitReport.mutate(reportText.trim(), {
+                  onSuccess: () => setReportText(''),
+                  onError: (err) =>
+                    setActionError(err instanceof ApiError ? err.message : 'Envoi impossible.'),
+                });
+              }}
+            >
+              <Textarea
+                label="Décrivez le travail réalisé"
+                value={reportText}
+                onChange={(e) => setReportText(e.target.value)}
+                rows={4}
+                minLength={10}
+                maxLength={2000}
+                placeholder="Ex. : robinetterie remplacée, test d'étanchéité OK…"
+                required
+              />
+              <Button
+                type="submit"
+                loading={submitReport.isPending}
+                disabled={reportText.trim().length < 10}
+              >
+                Déposer le compte rendu
+              </Button>
+            </form>
+          ) : (
+            <p className="text-sm text-gris">
+              ⏳ Le compte rendu de {mission.counterparty_pseudonym} n'est pas encore déposé.
+            </p>
+          )}
+        </Card>
+      )}
 
       {/* Frise */}
       <Card>

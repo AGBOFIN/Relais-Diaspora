@@ -2,6 +2,15 @@ import { Card } from './ui/Card';
 import { formatDateTime } from '../lib/format';
 import type { Request } from '../lib/types';
 
+const CATEGORY_LABEL: Record<string, string> = {
+  plomberie: 'Plomberie',
+  electricite: 'Électricité',
+  coiffure: 'Coiffure / beauté',
+  soutien: 'Soutien scolaire',
+  menage: 'Ménage',
+  autre: 'Autre',
+};
+
 // Détails métier d'une demande (articles d'une course, tâches d'une
 // maison, jalons d'un chantier…) — affichés au client comme à
 // l'intervenant pour qu'il puisse chiffrer son offre.
@@ -15,7 +24,10 @@ export function RequestDetailsCard({ request }: { request: Request }) {
     !!request.deadline_at ||
     !!d.receipt_required ||
     !!d.appointment_at ||
-    !!(d.period_start && d.period_end);
+    !!(d.period_start && d.period_end) ||
+    !!d.category ||
+    !!d.report_expected ||
+    !!d.report_with_photos;
 
   if (!hasContent) return null;
 
@@ -27,6 +39,12 @@ export function RequestDetailsCard({ request }: { request: Request }) {
           <div className="flex gap-2">
             <dt className="w-28 shrink-0 font-medium text-gris">Lieu</dt>
             <dd className="text-encre">{request.location}</dd>
+          </div>
+        )}
+        {d.category && (
+          <div className="flex gap-2">
+            <dt className="w-28 shrink-0 font-medium text-gris">Catégorie</dt>
+            <dd className="text-encre">{CATEGORY_LABEL[d.category] ?? d.category}</dd>
           </div>
         )}
         {request.deadline_at && (
@@ -97,6 +115,16 @@ export function RequestDetailsCard({ request }: { request: Request }) {
       {d.receipt_required && (
         <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
           🧾 Reçu d'achat exigé par le client.
+        </p>
+      )}
+      {d.report_expected && (
+        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          📝 Compte rendu exigé par le client après l'intervention.
+        </p>
+      )}
+      {d.report_with_photos && (
+        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          📷 Rapport avec photos exigé par le client.
         </p>
       )}
     </Card>

@@ -282,6 +282,34 @@ paths:
               schema: { $ref: '#/components/schemas/MissionStep' }
         '403': { description: Intervenant de la mission requis }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /missions/{id}/report:
+    post:
+      tags: [missions]
+      summary: Déposer le compte rendu post-intervention (intervenant, une fois)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  body: { type: string }
+                  created_at: { type: string, format: date-time }
+        '403': { description: Intervenant de la mission requis }
+        '409': { description: Compte rendu déjà déposé ou mission clôturée }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /missions/{id}/proofs:
     post:
       tags: [missions]
@@ -1009,6 +1037,16 @@ components:
                 properties:
                   label: { type: string }
                   amount_xof: { type: integer }
+            request:
+              $ref: '#/components/schemas/Request'
+              nullable: true
+            report:
+              type: object
+              nullable: true
+              description: Compte rendu post-intervention (services, maison)
+              properties:
+                body: { type: string }
+                created_at: { type: string, format: date-time }
 
     Review:
       type: object

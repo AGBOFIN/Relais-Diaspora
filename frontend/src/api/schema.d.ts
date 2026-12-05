@@ -709,6 +709,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/missions/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Déposer le compte rendu post-intervention (intervenant, une fois) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Uuid"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            body?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                        };
+                    };
+                };
+                /** @description Intervenant de la mission requis */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Compte rendu déjà déposé ou mission clôturée */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/missions/{id}/proofs": {
         parameters: {
             query?: never;
@@ -2104,6 +2166,13 @@ export interface components {
                 label?: string;
                 amount_xof?: number;
             }[] | null;
+            request?: components["schemas"]["Request"];
+            /** @description Compte rendu post-intervention (services, maison) */
+            report?: {
+                body?: string;
+                /** Format: date-time */
+                created_at?: string;
+            } | null;
         };
         Review: {
             /** Format: uuid */

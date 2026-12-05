@@ -196,6 +196,16 @@ export function useAddStep(missionId: string) {
   });
 }
 
+// Compte rendu post-intervention (services / maison) : une seule fois.
+export function useSubmitReport(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      api(`/missions/${missionId}/report`, { method: 'POST', body: { body } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['missions', missionId] }),
+  });
+}
+
 export function useUploadProof(missionId: string) {
   const qc = useQueryClient();
   return useMutation({
