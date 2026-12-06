@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useOffers, useRequest, useChooseOffer, useCreateOffer } from '../lib/hooks';
 import { ApiError } from '../lib/api';
 import { Button } from '../components/ui/Button';
@@ -15,6 +15,7 @@ import { RequestDetailsCard } from '../components/RequestDetailsCard';
 export default function RequestOffers() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { data: request } = useRequest(id);
   const { data: offers, isLoading, isError, refetch } = useOffers(id);
   const choose = useChooseOffer(id ?? '');
@@ -28,7 +29,8 @@ export default function RequestOffers() {
   async function onChoose(offerId: string) {
     setError('');
     try {
-      await choose.mutateAsync(offerId);
+      const mission = await choose.mutateAsync(offerId);
+      navigate(`/missions/${mission.id}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Choix impossible.');
     }
@@ -86,6 +88,7 @@ export default function RequestOffers() {
                   <p className="text-sm text-gris">
                     ★ {o.provider_rating?.toFixed(1) ?? '—'} · délai {formatDelay(o.delay_hours)}
                   </p>
+                  {o.note && <p className="mt-1 text-sm text-encre">« {o.note} »</p>}
                 </div>
                 <div className="text-right">
                   <p className="font-display text-lg font-bold text-vert">

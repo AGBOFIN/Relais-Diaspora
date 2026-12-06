@@ -946,6 +946,7 @@ components:
         provider_rating: { type: number, nullable: true }
         price_xof: { type: integer }
         delay_hours: { type: integer }
+        note: { type: string, nullable: true, maxLength: 1000 }
         status: { type: string, enum: [proposed, chosen, rejected, withdrawn] }
         created_at: { type: string, format: date-time }
 

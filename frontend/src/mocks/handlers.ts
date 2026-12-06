@@ -432,11 +432,16 @@ export const handlers = [
     );
     if (!profile) return forbidden('Profil intervenant non validé.');
 
-    const body = (await request.json()) as { price_xof: number; delay_hours: number };
+    const body = (await request.json()) as {
+      price_xof: number;
+      delay_hours: number;
+      note?: string;
+    };
     if (!body.price_xof || body.price_xof <= 0)
       return validation({ price_xof: ['Prix strictement positif requis (FCFA).'] });
     if (!body.delay_hours || body.delay_hours <= 0)
       return validation({ delay_hours: ['Délai en heures requis.'] });
+    if ((body.note ?? '').length > 1000) return validation({ note: ['1000 caractères maximum.'] });
 
     const r = db.requests.get(String(params.id));
     const existing = db.offers.find(
@@ -451,6 +456,7 @@ export const handlers = [
       provider_rating: ratingForPseudonym(user.pseudonym),
       price_xof: body.price_xof,
       delay_hours: body.delay_hours,
+      note: body.note?.trim() || null,
       status: 'proposed',
       created_at: new Date().toISOString(),
     };
