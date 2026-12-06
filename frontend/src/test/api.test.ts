@@ -71,6 +71,39 @@ describe('API simulée (MSW)', () => {
     expect(msg.body).not.toContain('90 12 34 56');
   });
 
+  it('détection : alerte notifie le responsable, qui peut la marquer traitée', async () => {
+    // Un client envoie un message masqué → alerte + notification manager.
+    await loginAs('client@demo.test');
+    const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);
+    const missionId = missions.data[0]!.id;
+    await api(`/missions/${missionId}/messages`, {
+      method: 'POST',
+      body: { body: 'Écris-moi sur whatsapp mon contact' },
+    });
+
+    await loginAs('responsable@demo.test');
+    const notifications = await api<{ data: { type: string; title: string }[] }>(`/notifications`);
+    expect(
+      notifications.data.some((n) => n.type === 'alert' && /bloqué|masqué/.test(n.title)),
+    ).toBe(true);
+
+    // Le responsable marque l'alerte comme traitée.
+    const alerts = await api<{ data: { id: string; status: string; kind: string }[] }>(
+      `/manager/alerts`,
+    );
+    const open = alerts.data.find((a) => a.status === 'open')!;
+    const patched = await api<{ data: { status: string } }>(`/manager/alerts/${open.id}`, {
+      method: 'PATCH',
+    });
+    expect(patched.data.status).toBe('handled');
+
+    // Un intervenant ne peut pas traiter les alertes.
+    await loginAs('livreur@demo.test');
+    await expect(api(`/manager/alerts/${open.id}`, { method: 'PATCH' })).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
   it('un message normal passe sans masquage', async () => {
     await loginAs('client@demo.test');
     const missions = await api<{ data: { id: string }[] }>(`/missions?role=client`);

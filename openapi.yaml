@@ -665,6 +665,23 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Alert' }
         '403': { description: Rôle responsable requis }
+  /manager/alerts/{id}:
+    patch:
+      tags: [backoffice]
+      summary: Marquer une alerte comme traitée (responsable)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Alert' }
+        '403': { description: Rôle responsable requis }
+        '404': { description: Alerte introuvable }
   /manager/disputes:
     get:
       tags: [backoffice]
