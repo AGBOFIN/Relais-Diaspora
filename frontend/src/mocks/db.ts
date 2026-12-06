@@ -180,6 +180,7 @@ function seed(): void {
       period_end: iso(60 * 24 * 16),
       tasks: ['Arroser le jardin', 'Relever le courrier'],
       report_with_photos: true,
+      address: 'Rue des Jardins 12, derrière la pharmacie, Hôpital, Lomé',
     },
     client_pseudonym: client.pseudonym,
     created_at: iso(-30),

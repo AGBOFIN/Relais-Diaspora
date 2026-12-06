@@ -40,6 +40,7 @@ export default function NewRequest() {
     period_end: '',
     tasksText: '',
     report_with_photos: true,
+    address: '',
     // construction
     milestonesText: '',
   });
@@ -82,6 +83,7 @@ export default function NewRequest() {
             .map((t) => t.trim())
             .filter(Boolean),
           report_with_photos: form.report_with_photos,
+          address: form.address || undefined,
         };
       case 'construction':
         return {
@@ -250,6 +252,13 @@ export default function NewRequest() {
                 />
                 Rapport avec photos
               </label>
+              <Input
+                label="Adresse exacte de la maison"
+                value={form.address}
+                onChange={set('address')}
+                placeholder="Rue, repère, point de rendez-vous"
+                hint="Cachée jusqu'au choix d'une offre — visible ensuite par l'intervenant retenu."
+              />
               <p className="rounded-xl bg-or/15 px-3 py-2 text-xs text-encre">
                 🔒 L'adresse exacte ne sera visible qu'après le choix d'une offre.
               </p>

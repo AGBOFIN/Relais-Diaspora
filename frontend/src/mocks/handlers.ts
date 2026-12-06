@@ -37,6 +37,17 @@ function publicUser(u: StoredUser) {
   };
 }
 
+// Adresse exacte d'une maison : masquée tant que l'annonce est publiée
+// et que le demandeur consulte lui-même. Révélée après attribution.
+function maskMaisonAddress<
+  T extends { type: string; status: string; client_id?: string; details?: Record<string, unknown> },
+>(r: T, viewer: StoredUser): T {
+  if (r.type !== 'maison' || !r.details?.address) return r;
+  if (r.client_id === viewer.id || r.status !== 'published') return r;
+  const { address: _a, ...details } = r.details;
+  return { ...r, details };
+}
+
 // Note moyenne d'un intervenant : moyenne des avis sur ses missions.
 function ratingForProvider(providerId: string): number | null {
   const missionIds = new Set(
@@ -356,7 +367,7 @@ export const handlers = [
     if (type) list = list.filter((r) => r.type === type);
     if (mine || user.role === 'client') list = list.filter((r) => r.client_id === user.id);
     else if (user.role === 'provider') list = list.filter((r) => r.status === 'published');
-    return json({ data: list });
+    return json({ data: list.map((r) => maskMaisonAddress(r, user)) });
   }),
 
   http.post(`${API}/requests`, async ({ request }) => {
@@ -395,7 +406,7 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const r = db.requests.get(String(params.id));
     if (!r) return json({ message: 'Demande introuvable.' }, 404);
-    const { client_id: _cid, ...rest } = r;
+    const { client_id: _cid, ...rest } = maskMaisonAddress(r, user);
     return json(rest);
   }),
 
@@ -494,7 +505,10 @@ export const handlers = [
       my_role: 'client' as const,
       // Le lieu est révélé aux deux parties une fois l'offre choisie :
       // adresse exacte pour une maison, point de livraison sinon.
-      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : (r.location ?? null),
+      address:
+        r.type === 'maison'
+          ? ((r.details?.address as string | undefined) ?? null)
+          : (r.location ?? null),
       request: (({ client_id: _cid, ...reqRest }) => reqRest)(r),
       steps: [
         missionStep('published', 'Demande publiée', r.created_at),
