@@ -525,4 +525,28 @@ describe('API simulée (MSW)', () => {
       }),
     ).rejects.toMatchObject({ status: 409 });
   });
+
+  it('maison : l’adresse exacte est masquée avant le choix d’offre', async () => {
+    // Le client voit sa propre adresse.
+    await loginAs('client@demo.test');
+    const mine = await api<{
+      data: { id: string; type: string; details?: Record<string, unknown> }[];
+    }>(`/requests?mine=true`);
+    const own = mine.data.find((r) => r.type === 'maison');
+    expect(own!.details?.address).toBeTruthy();
+
+    // L'intervenant ne voit pas l'adresse tant que l'annonce est publiée.
+    await loginAs('livreur@demo.test');
+    const market = await api<{
+      data: { id: string; type: string; details?: Record<string, unknown> }[];
+    }>(`/requests`);
+    const m = market.data.find((r) => r.type === 'maison');
+    expect(m).toBeTruthy();
+    expect(m!.details?.address).toBeUndefined();
+
+    const detail = await api<{ details?: Record<string, unknown> }>(`/requests/${m!.id}`);
+    expect(detail.details?.address).toBeUndefined();
+    // …mais voit la période et les tâches.
+    expect(detail.details?.tasks).toBeTruthy();
+  });
 });
