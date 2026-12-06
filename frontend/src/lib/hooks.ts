@@ -196,6 +196,18 @@ export function useAddStep(missionId: string) {
   });
 }
 
+// Annulation de mission par le client (avant la mise en route).
+export function useCancelMission(missionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/missions/${missionId}/cancel`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['missions'] });
+      qc.invalidateQueries({ queryKey: ['payments'] });
+    },
+  });
+}
+
 // Compte rendu post-intervention (services / maison) : une seule fois.
 export function useSubmitReport(missionId: string) {
   const qc = useQueryClient();

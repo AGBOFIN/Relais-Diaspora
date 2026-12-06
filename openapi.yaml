@@ -378,6 +378,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /missions/{id}/cancel:
+    post:
+      tags: [missions]
+      summary: Annuler la mission (client, avant la mise en route)
+      description: >
+        Passage au statut « annulee ». Un paiement séquestré est
+        remboursé. Impossible dès le statut « en_route » — ouvrir un
+        litige à la place.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Uuid' }
+      responses:
+        '200': { description: Mission annulée }
+        '403': { description: Seul le client peut annuler }
+        '409': { description: Mission déjà en route, livrée ou clôturée }
   /missions/{id}/call-token:
     post:
       tags: [missions]
