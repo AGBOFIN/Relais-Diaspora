@@ -27,13 +27,17 @@ export function RequestDetailsCard({ request }: { request: Request }) {
     !!(d.period_start && d.period_end) ||
     !!d.category ||
     !!d.report_expected ||
-    !!d.report_with_photos;
+    !!d.report_with_photos ||
+    !!request.description;
 
   if (!hasContent) return null;
 
   return (
     <Card>
       <h2 className="mb-3 font-display font-bold text-encre">Détails de la demande</h2>
+      {request.description && (
+        <p className="mb-3 whitespace-pre-line text-sm text-encre">{request.description}</p>
+      )}
       <dl className="flex flex-col gap-2 text-sm">
         {request.location && (
           <div className="flex gap-2">
@@ -125,6 +129,11 @@ export function RequestDetailsCard({ request }: { request: Request }) {
       {d.report_with_photos && (
         <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
           📷 Rapport avec photos exigé par le client.
+        </p>
+      )}
+      {d.photos_dated && (
+        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          📅 Photos datées exigées pour justifier l'avancement du chantier.
         </p>
       )}
     </Card>
