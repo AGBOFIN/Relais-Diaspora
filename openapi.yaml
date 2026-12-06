@@ -373,6 +373,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Mission' }
+        '410':
+          description: Code expiré — demander un nouveau code au client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '422':
           description: Code invalide ou déjà utilisé — tentatives restantes
           content:

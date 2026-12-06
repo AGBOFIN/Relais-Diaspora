@@ -4,2406 +4,2458 @@
  */
 
 export interface paths {
-    "/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Inscription (client ou intervenant) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RegisterRequest"];
-                };
-            };
-            responses: {
-                /** @description Compte créé, OTP de vérification envoyé */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthChallenge"];
-                    };
-                };
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  '/auth/register': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Inscription (client ou intervenant) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RegisterRequest'];
         };
-        get?: never;
-        put?: never;
-        /** Connexion — déclenche un OTP simulé */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["LoginRequest"];
-                };
-            };
-            responses: {
-                /** @description Défi OTP à compléter */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthChallenge"];
-                    };
-                };
-                /** @description Identifiants invalides */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Trop de tentatives */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+      };
+      responses: {
+        /** @description Compte créé, OTP de vérification envoyé */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthChallenge'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/auth/otp/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Vérification OTP (6 chiffres) puis émission du jeton */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["OtpVerifyRequest"];
-                };
-            };
-            responses: {
-                /** @description Jeton Sanctum + utilisateur courant */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Session"];
-                    };
-                };
-                /** @description Code invalide ou expiré */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Limite de tentatives atteinte */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/auth/otp/resend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Connexion — déclenche un OTP simulé */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['LoginRequest'];
         };
-        get?: never;
-        put?: never;
-        /** Renvoyer le code OTP */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        challenge_id: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Nouveau code envoyé */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthChallenge"];
-                    };
-                };
-                /** @description Trop de renvois */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+      };
+      responses: {
+        /** @description Défi OTP à compléter */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthChallenge'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Identifiants invalides */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Trop de tentatives */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Déconnexion (révocation du jeton) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Déconnecté */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/otp/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Vérification OTP (6 chiffres) puis émission du jeton */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['OtpVerifyRequest'];
         };
-        /** Utilisateur courant (sans email ni téléphone) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-                /** @description Non authentifié */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+      };
+      responses: {
+        /** @description Jeton Sanctum + utilisateur courant */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Session'];
+          };
         };
-        put?: never;
-        post?: never;
-        /**
-         * Supprimer son compte (loi togolaise 2019-014)
-         * @description Effacement définitif des données personnelles. Refusé (409) tant qu'une mission est en cours ou une demande est publiée.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Compte supprimé */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Non authentifié */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Missions en cours ou demandes publiées */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        /** @description Code invalide ou expiré */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Limite de tentatives atteinte */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Liste des demandes (filtre par type/statut selon le rôle) */
-        get: {
-            parameters: {
-                query?: {
-                    type?: components["schemas"]["RequestType"];
-                    status?: string;
-                    mine?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Request"][];
-                        };
-                    };
-                };
-                /** @description Non authentifié */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        /** Publier une demande (course, service, maison, construction) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RequestCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Request"];
-                    };
-                };
-                /** @description Rôle non autorisé */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/otp/resend': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/requests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Renvoyer le code OTP */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            challenge_id: string;
+          };
         };
-        /** Détail d'une demande (adresse jamais incluse) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Request"];
-                    };
-                };
-                /** @description Introuvable */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+      };
+      responses: {
+        /** @description Nouveau code envoyé */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthChallenge'];
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Trop de renvois */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/requests/{id}/choose-offer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choisir une offre → mission « attribuée »
-         * @description Pour une maison, l'adresse n'est révélée qu'à partir de cette réponse.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        offer_id: string;
-                    };
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Mission"];
-                    };
-                };
-                /** @description Offre déjà pourvue ou demande clôturée */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/requests/{id}/offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Déconnexion (révocation du jeton) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Déconnecté */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        /** Offres reçues sur une demande */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Offer"][];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Proposer une offre (intervenant) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["OfferCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Offer"];
-                    };
-                };
-                /** @description Rôle intervenant requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Offre déjà existante pour ce couple */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
     };
-    "/missions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Mes missions (client ou intervenant) */
-        get: {
-            parameters: {
-                query?: {
-                    status?: string;
-                    role?: "client" | "provider";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Mission"][];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/missions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Utilisateur courant (sans email ni téléphone) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['User'];
+          };
         };
-        /** Détail d'une mission (frise, preuves, adresse si révélée) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Pas participant de la mission */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Introuvable */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
     };
-    "/missions/{id}/steps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Supprimer son compte (loi togolaise 2019-014)
+     * @description Effacement définitif des données personnelles. Refusé (409) tant qu'une mission est en cours ou une demande est publiée.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Compte supprimé */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        get?: never;
-        put?: never;
-        /** Déclarer une étape (intervenant) avec preuve optionnelle */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": components["schemas"]["StepCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionStep"];
-                    };
-                };
-                /** @description Intervenant de la mission requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["ValidationError"];
-            };
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Missions en cours ou demandes publiées */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/missions/{id}/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Déposer le compte rendu post-intervention (intervenant, une fois) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        body: string;
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            body?: string;
-                            /** Format: date-time */
-                            created_at?: string;
-                        };
-                    };
-                };
-                /** @description Intervenant de la mission requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Compte rendu déjà déposé ou mission clôturée */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/requests': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/missions/{id}/proofs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Liste des demandes (filtre par type/statut selon le rôle) */
+    get: {
+      parameters: {
+        query?: {
+          type?: components['schemas']['RequestType'];
+          status?: string;
+          mine?: boolean;
         };
-        get?: never;
-        put?: never;
-        /** Déposer une preuve photo (intervenant) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Request'][];
             };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        /**
-                         * Format: binary
-                         * @description Image ≤ 5 Mo, JPEG/PNG/WebP
-                         */
-                        file: string;
-                        note?: string;
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Proof"];
-                    };
-                };
-                422: components["responses"]["ValidationError"];
-            };
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/missions/{id}/delivery-code": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    put?: never;
+    /** Publier une demande (course, service, maison, construction) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RequestCreate'];
         };
-        /** Code de remise à usage unique (client uniquement) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @example A1B2C3 */
-                            code?: string;
-                            /** Format: date-time */
-                            expires_at?: string;
-                        };
-                    };
-                };
-                /** @description Client de la mission requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Request'];
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Rôle non autorisé */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/missions/{id}/delivery-code/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Saisir le code de remise (intervenant) → mission « livrée » */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        code: string;
-                    };
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Mission"];
-                    };
-                };
-                /** @description Code invalide ou déjà utilisé — tentatives restantes */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/requests/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/missions/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Détail d'une demande (adresse jamais incluse) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /**
-         * Annuler la mission (client, avant la mise en route)
-         * @description Passage au statut « annulee ». Un paiement séquestré est remboursé. Impossible dès le statut « en_route » — ouvrir un litige à la place.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Mission annulée */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Seul le client peut annuler */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Mission déjà en route */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Request'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/missions/{id}/call-token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Jeton LiveKit court pour l'appel audio
-         * @description Identité = pseudonyme. Réservé aux participants de la mission.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CallToken"];
-                    };
-                };
-                /** @description Pas participant de la mission */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/requests/{id}/choose-offer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/missions/{id}/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /**
+     * Choisir une offre → mission « attribuée »
+     * @description Pour une maison, l'adresse n'est révélée qu'à partir de cette réponse.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /** Avis après clôture de la mission */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        rating: number;
-                        comment?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Avis enregistré */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Review"];
-                    };
-                };
-                /** @description Mission non clôturée ou avis déjà donné */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            offer_id: string;
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Mission'];
+          };
+        };
+        /** @description Offre déjà pourvue ou demande clôturée */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/missions/{id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Historique des messages (texte nettoyé uniquement) */
-        get: {
-            parameters: {
-                query?: {
-                    before?: string;
-                };
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Message"][];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Envoyer un message. Réponse possible : message masqué (`masked: true`, corps remplacé par l'avertissement). */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        body: string;
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Message"];
-                    };
-                };
-                /** @description Participant requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/requests/{id}/offers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Offres reçues sur une demande */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        /** Paiements d'une mission (un par jalon en construction) */
-        get: {
-            parameters: {
-                query: {
-                    mission_id: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Offer'][];
             };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Payment"][];
-                        };
-                    };
-                };
-            };
+          };
         };
-        put?: never;
-        /**
-         * Initier un paiement de mission (séquestre simulé)
-         * @description L'en-tête `Idempotency-Key` est obligatoire : un double clic ou un rejeu réseau ne doit produire qu'un seul paiement.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        mission_id: string;
-                        /** @description Requis pour les missions « construction » : index du jalon dans request.details.milestones. Les jalons se paient dans l'ordre — le jalon N n'est payable qu'après clôture du N-1. */
-                        milestone_index?: number;
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Payment"];
-                    };
-                };
-                /** @description Paiement déjà existant pour cette mission/jalon */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Jalon requis ou invalide */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
     };
-    "/payments/{id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    put?: never;
+    /** Proposer une offre (intervenant) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /** Confirmer par OTP (client : versement ; intervenant : réception) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        otp: string;
-                    };
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Payment"];
-                    };
-                };
-                /** @description OTP invalide ou transition interdite */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['OfferCreate'];
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Offer'];
+          };
+        };
+        /** @description Rôle intervenant requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Offre déjà existante pour ce couple */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/payments/{id}/dispute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ouvrir un litige sur un paiement */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        reason: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Litige ouvert */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Paiement non éligible */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/payments/{id}/receipt": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Mes missions (client ou intervenant) */
+    get: {
+      parameters: {
+        query?: {
+          status?: string;
+          role?: 'client' | 'provider';
         };
-        /** Reçu PDF (clôturé uniquement) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Mission'][];
             };
-            requestBody?: never;
-            responses: {
-                /** @description Reçu */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/pdf": string;
-                    };
-                };
-                /** @description Paiement non clôturé */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
     };
-    "/providers/me/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Déclarer un profil intervenant (pièce fictive)
-         * @description `fictive_doc` est une pièce **fictive** (image générée), jamais un document réel. Le compte reste `pending` jusqu'à validation.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": components["schemas"]["ProviderProfileCreate"];
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProviderProfile"];
-                    };
-                };
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/providers/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Détail d'une mission (frise, preuves, adresse si révélée) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        /** Mon profil intervenant et son statut de validation */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProviderProfile"];
-                    };
-                };
-                /** @description Pas de profil intervenant */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['MissionDetail'];
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Pas participant de la mission */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/manager/providers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Comptes intervenants en attente de validation (responsable) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["ProviderProfile"][];
-                        };
-                    };
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/steps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/manager/providers/{id}/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Déclarer une étape (intervenant) avec preuve optionnelle */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /** Valider ou rejeter un intervenant */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "validated" | "rejected";
-                        motive?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Décision enregistrée */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': components['schemas']['StepCreate'];
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['MissionStep'];
+          };
+        };
+        /** @description Intervenant de la mission requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/manager/alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Alertes de détection de contacts (responsable) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Alert"][];
-                        };
-                    };
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/manager/disputes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Déposer le compte rendu post-intervention (intervenant, une fois) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        /** Litiges en attente de décision (responsable) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Dispute"][];
-                        };
-                    };
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            body: string;
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              body?: string;
+              /** Format: date-time */
+              created_at?: string;
+            };
+          };
+        };
+        /** @description Intervenant de la mission requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Compte rendu déjà déposé ou mission clôturée */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/manager/disputes/{id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Trancher un litige (verser ou rembourser, avec motif) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "pay" | "refund";
-                        motive: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Litige tranché */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/proofs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/manager/users/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Déposer une preuve photo (intervenant) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Restreindre ou réactiver un compte (administrateur)
-         * @description `restricted` bloque les actions métier (demandes, offres, messages, paiements) — utilisé en cas de récidive de détection de contacts. Motif obligatoire (≥ 10 caractères) pour restreindre ; journalisé.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "active" | "restricted";
-                        motive?: string;
-                    };
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-                /** @description Rôle administrateur requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Utilisateur introuvable */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["ValidationError"];
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            /**
+             * Format: binary
+             * @description Image ≤ 5 Mo, JPEG/PNG/WebP
+             */
+            file: string;
+            note?: string;
+          };
         };
-        trace?: never;
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Proof'];
+          };
+        };
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/manager/supervision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Supervision — indicateurs agrégés et journal de détection (US18) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Supervision"];
-                    };
-                };
-                /** @description Rôle responsable requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/delivery-code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/manager/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Code de remise à usage unique (client uniquement) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        /** Gestion des rôles (administrateur) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @example A1B2C3 */
+              code?: string;
+              /** Format: date-time */
+              expires_at?: string;
             };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["User"][];
-                        };
-                    };
-                };
-                /** @description Rôle administrateur requis */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Client de la mission requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
-    "/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Mes notifications (offres, étapes, paiements, messages)
-         * @description Générées côté serveur à chaque événement métier et poussées en temps réel sur le canal privé `user.{id}` (événement `.NotificationCreated`).
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["AppNotification"][];
-                        };
-                    };
-                };
-                /** @description Non authentifié */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/delivery-code/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/notifications/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Saisir le code de remise (intervenant) → mission « livrée » */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /** Marquer une notification comme lue */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["Uuid"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Notification marquée lue */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Notification d'un autre utilisateur */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Notification introuvable */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            code: string;
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Mission'];
+          };
+        };
+        /** @description Code expiré — demander un nouveau code au client */
+        410: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Error'];
+          };
+        };
+        /** @description Code invalide ou déjà utilisé — tentatives restantes */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Error'];
+          };
+        };
+      };
     };
-    "/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Marquer toutes mes notifications comme lues */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Toutes les notifications marquées lues */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/push/subscriptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /**
+     * Annuler la mission (client, avant la mise en route)
+     * @description Passage au statut « annulee ». Un paiement séquestré est remboursé. Impossible dès le statut « en_route » — ouvrir un litige à la place.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
         };
-        get?: never;
-        put?: never;
-        /** Enregistrer un abonnement Web Push */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uri */
-                        endpoint: string;
-                        keys: {
-                            p256dh: string;
-                            auth: string;
-                        };
-                    };
-                };
-            };
-            responses: {
-                /** @description Abonnement enregistré */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Non authentifié */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Mission annulée */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description Seul le client peut annuler */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Mission déjà en route */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/call-token': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Jeton LiveKit court pour l'appel audio
+     * @description Identité = pseudonyme. Réservé aux participants de la mission.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['CallToken'];
+          };
+        };
+        /** @description Pas participant de la mission */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Avis après clôture de la mission */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            rating: number;
+            comment?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Avis enregistré */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Review'];
+          };
+        };
+        /** @description Mission non clôturée ou avis déjà donné */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/missions/{id}/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Historique des messages (texte nettoyé uniquement) */
+    get: {
+      parameters: {
+        query?: {
+          before?: string;
+        };
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Message'][];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Envoyer un message. Réponse possible : message masqué (`masked: true`, corps remplacé par l'avertissement). */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            body: string;
+          };
+        };
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Message'];
+          };
+        };
+        /** @description Participant requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Paiements d'une mission (un par jalon en construction) */
+    get: {
+      parameters: {
+        query: {
+          mission_id: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Payment'][];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Initier un paiement de mission (séquestre simulé)
+     * @description L'en-tête `Idempotency-Key` est obligatoire : un double clic ou un rejeu réseau ne doit produire qu'un seul paiement.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            mission_id: string;
+            /** @description Requis pour les missions « construction » : index du jalon dans request.details.milestones. Les jalons se paient dans l'ordre — le jalon N n'est payable qu'après clôture du N-1. */
+            milestone_index?: number;
+          };
+        };
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Payment'];
+          };
+        };
+        /** @description Paiement déjà existant pour cette mission/jalon */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Jalon requis ou invalide */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/payments/{id}/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirmer par OTP (client : versement ; intervenant : réception) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            otp: string;
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Payment'];
+          };
+        };
+        /** @description OTP invalide ou transition interdite */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/payments/{id}/dispute': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Ouvrir un litige sur un paiement */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            reason: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Litige ouvert */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Paiement non éligible */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/payments/{id}/receipt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reçu PDF (clôturé uniquement) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Reçu */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/pdf': string;
+          };
+        };
+        /** @description Paiement non clôturé */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/providers/me/profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Déclarer un profil intervenant (pièce fictive)
+     * @description `fictive_doc` est une pièce **fictive** (image générée), jamais un document réel. Le compte reste `pending` jusqu'à validation.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'multipart/form-data': components['schemas']['ProviderProfileCreate'];
+        };
+      };
+      responses: {
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ProviderProfile'];
+          };
+        };
+        422: components['responses']['ValidationError'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/providers/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Mon profil intervenant et son statut de validation */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['ProviderProfile'];
+          };
+        };
+        /** @description Pas de profil intervenant */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/providers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Comptes intervenants en attente de validation (responsable) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['ProviderProfile'][];
+            };
+          };
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/providers/{id}/validate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Valider ou rejeter un intervenant */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            decision: 'validated' | 'rejected';
+            motive?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Décision enregistrée */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/alerts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Alertes de détection de contacts (responsable) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Alert'][];
+            };
+          };
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/disputes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Litiges en attente de décision (responsable) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['Dispute'][];
+            };
+          };
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/disputes/{id}/resolve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Trancher un litige (verser ou rembourser, avec motif) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            decision: 'pay' | 'refund';
+            motive: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Litige tranché */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/users/{id}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Restreindre ou réactiver un compte (administrateur)
+     * @description `restricted` bloque les actions métier (demandes, offres, messages, paiements) — utilisé en cas de récidive de détection de contacts. Motif obligatoire (≥ 10 caractères) pour restreindre ; journalisé.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'active' | 'restricted';
+            motive?: string;
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['User'];
+          };
+        };
+        /** @description Rôle administrateur requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Utilisateur introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        422: components['responses']['ValidationError'];
+      };
+    };
+    trace?: never;
+  };
+  '/manager/supervision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Supervision — indicateurs agrégés et journal de détection (US18) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Supervision'];
+          };
+        };
+        /** @description Rôle responsable requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manager/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Gestion des rôles (administrateur) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['User'][];
+            };
+          };
+        };
+        /** @description Rôle administrateur requis */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notifications': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mes notifications (offres, étapes, paiements, messages)
+     * @description Générées côté serveur à chaque événement métier et poussées en temps réel sur le canal privé `user.{id}` (événement `.NotificationCreated`).
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              data?: components['schemas']['AppNotification'][];
+            };
+          };
+        };
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notifications/{id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Marquer une notification comme lue */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: components['parameters']['Uuid'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Notification marquée lue */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Notification d'un autre utilisateur */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Notification introuvable */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notifications/read-all': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Marquer toutes mes notifications comme lues */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Toutes les notifications marquées lues */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/push/subscriptions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Enregistrer un abonnement Web Push */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** Format: uri */
+            endpoint: string;
+            keys: {
+              p256dh: string;
+              auth: string;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Abonnement enregistré */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Non authentifié */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        /** @enum {string} */
-        Role: "client" | "provider" | "manager" | "admin";
-        /** @enum {string} */
-        RequestType: "course" | "service" | "maison" | "construction";
-        /** @enum {string} */
-        RequestStatus: "published" | "attributed" | "in_progress" | "proof_deposited" | "on_the_way" | "delivered" | "confirmed" | "cancelled" | "disputed";
-        /** @enum {string} */
-        MissionStatus: "attribuee" | "en_cours" | "preuve_deposee" | "en_route" | "livree" | "confirmee" | "annulee" | "litige";
-        /** @enum {string} */
-        PaymentState: "initie" | "attente_fonds" | "sequestre" | "verse" | "attente_confirmation" | "cloture" | "litige" | "echec" | "rembourse";
-        User: {
-            /** Format: uuid */
-            id: string;
-            /** @example Kofi */
-            pseudonym: string;
-            role: components["schemas"]["Role"];
-            /** @enum {string} */
-            status: "pending" | "active" | "restricted";
-            avatar_url?: string | null;
-            rating_avg?: number | null;
-        };
-        RegisterRequest: {
-            pseudonym: string;
-            /** Format: email */
-            email: string;
-            phone?: string | null;
-            password: string;
-            password_confirmation: string;
-            /** @description Acceptation des règles (contacts interdits) */
-            consent: boolean;
-            /**
-             * @default client
-             * @enum {string}
-             */
-            role_hint: "client" | "provider";
-        };
-        LoginRequest: {
-            /** Format: email */
-            email: string;
-            password: string;
-        };
-        OtpVerifyRequest: {
-            /** Format: uuid */
-            challenge_id: string;
-            code: string;
-        };
-        AuthChallenge: {
-            /** Format: uuid */
-            challenge_id?: string;
-            /** @description Indice masqué */
-            otp_sent_to_hint?: string;
-            /** @description secondes */
-            expires_in?: number;
-            attempts_left?: number;
-            /** @description Démo uniquement : 000000 */
-            simulated_code?: string;
-        };
-        Session: {
-            /** @description Jeton Sanctum (à garder en mémoire) */
-            token?: string;
-            /** @enum {string} */
-            token_type?: "Bearer";
-            user?: components["schemas"]["User"];
-        };
-        Request: {
-            /** Format: uuid */
-            id?: string;
-            type?: components["schemas"]["RequestType"];
-            title?: string;
-            description?: string | null;
-            /** @description Entier FCFA */
-            budget_cap_xof?: number | null;
-            location?: string | null;
-            /** Format: date-time */
-            deadline_at?: string | null;
-            status?: components["schemas"]["RequestStatus"];
-            /** @description Champs propres au type (voir RequestCreate) */
-            details?: Record<string, never>;
-            client_pseudonym?: string;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        RequestCreate: {
-            type: components["schemas"]["RequestType"];
-            title: string;
-            description?: string;
-            budget_cap_xof?: number;
-            location?: string;
-            /** Format: date-time */
-            deadline_at?: string;
-            /** @description course : { items: [{label, quantity}], receipt_required } service : { category, appointment_at, report_expected } maison : { period_start, period_end, tasks, report_with_photos } construction : { milestones: [{label, amount_xof}], photos_dated } */
-            details?: Record<string, never>;
-        };
-        Offer: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            request_id?: string;
-            provider_pseudonym?: string;
-            provider_rating?: number | null;
-            price_xof?: number;
-            delay_hours?: number;
-            note?: string | null;
-            /** @enum {string} */
-            status?: "proposed" | "chosen" | "rejected" | "withdrawn";
-            /** Format: date-time */
-            created_at?: string;
-        };
-        StepCreate: {
-            /** @enum {string} */
-            kind: "in_progress" | "proof_deposited" | "on_the_way" | "delivered" | "confirmed" | "cancelled";
-            note?: string;
-            /**
-             * Format: binary
-             * @description Photo/justificatif optionnel ≤ 5 Mo
-             */
-            file?: string;
-        };
-        OfferCreate: {
-            price_xof: number;
-            delay_hours: number;
-            note?: string;
-        };
-        Proof: {
-            /** Format: uuid */
-            id?: string;
-            url?: string;
-            mime?: string;
-            size?: number;
-            /**
-             * Format: date-time
-             * @description Date EXIF d'origine
-             */
-            taken_at?: string;
-            note?: string | null;
-        };
-        MissionStep: {
-            /** Format: uuid */
-            id?: string;
-            /** @enum {string} */
-            kind?: "published" | "attributed" | "in_progress" | "proof_deposited" | "on_the_way" | "delivered" | "confirmed" | "cancelled" | "disputed";
-            note?: string | null;
-            proof?: components["schemas"]["Proof"];
-            /** Format: date-time */
-            created_at?: string;
-        };
-        Message: {
-            /** Format: uuid */
-            id?: string;
-            sender_pseudonym?: string;
-            is_mine?: boolean;
-            /** @description Texte nettoyé */
-            body?: string;
-            /** @description true si le serveur a masqué le message */
-            masked?: boolean;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        Mission: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            request_id?: string;
-            status?: components["schemas"]["MissionStatus"];
-            title?: string;
-            type?: components["schemas"]["RequestType"];
-            price_xof?: number | null;
-            /** @description L'autre participant */
-            counterparty_pseudonym?: string;
-            /** @enum {string} */
-            my_role?: "client" | "provider";
-            /** @description Révélée seulement après choix d'offre (maisons) */
-            address?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        MissionDetail: components["schemas"]["Mission"] & {
-            steps?: components["schemas"]["MissionStep"][];
-            proofs?: components["schemas"]["Proof"][];
-            payment_state?: components["schemas"]["PaymentState"];
-            review?: components["schemas"]["Review"];
-            /** @description Jalons de paiement (missions construction) */
-            milestones?: {
-                label?: string;
-                amount_xof?: number;
-            }[] | null;
-            request?: components["schemas"]["Request"];
-            /** @description Compte rendu post-intervention (services, maison) */
-            report?: {
-                body?: string;
-                /** Format: date-time */
-                created_at?: string;
-            } | null;
-        };
-        Review: {
-            /** Format: uuid */
-            id?: string;
-            rating?: number;
-            comment?: string | null;
-            /** @description Jamais email/téléphone */
-            author_pseudonym?: string;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        Payment: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            mission_id?: string;
+  schemas: {
+    /** @enum {string} */
+    Role: 'client' | 'provider' | 'manager' | 'admin';
+    /** @enum {string} */
+    RequestType: 'course' | 'service' | 'maison' | 'construction';
+    /** @enum {string} */
+    RequestStatus:
+      | 'published'
+      | 'attributed'
+      | 'in_progress'
+      | 'proof_deposited'
+      | 'on_the_way'
+      | 'delivered'
+      | 'confirmed'
+      | 'cancelled'
+      | 'disputed';
+    /** @enum {string} */
+    MissionStatus:
+      | 'attribuee'
+      | 'en_cours'
+      | 'preuve_deposee'
+      | 'en_route'
+      | 'livree'
+      | 'confirmee'
+      | 'annulee'
+      | 'litige';
+    /** @enum {string} */
+    PaymentState:
+      | 'initie'
+      | 'attente_fonds'
+      | 'sequestre'
+      | 'verse'
+      | 'attente_confirmation'
+      | 'cloture'
+      | 'litige'
+      | 'echec'
+      | 'rembourse';
+    User: {
+      /** Format: uuid */
+      id: string;
+      /** @example Kofi */
+      pseudonym: string;
+      role: components['schemas']['Role'];
+      /** @enum {string} */
+      status: 'pending' | 'active' | 'restricted';
+      avatar_url?: string | null;
+      rating_avg?: number | null;
+    };
+    RegisterRequest: {
+      pseudonym: string;
+      /** Format: email */
+      email: string;
+      phone?: string | null;
+      password: string;
+      password_confirmation: string;
+      /** @description Acceptation des règles (contacts interdits) */
+      consent: boolean;
+      /**
+       * @default client
+       * @enum {string}
+       */
+      role_hint: 'client' | 'provider';
+    };
+    LoginRequest: {
+      /** Format: email */
+      email: string;
+      password: string;
+    };
+    OtpVerifyRequest: {
+      /** Format: uuid */
+      challenge_id: string;
+      code: string;
+    };
+    AuthChallenge: {
+      /** Format: uuid */
+      challenge_id?: string;
+      /** @description Indice masqué */
+      otp_sent_to_hint?: string;
+      /** @description secondes */
+      expires_in?: number;
+      attempts_left?: number;
+      /** @description Démo uniquement : 000000 */
+      simulated_code?: string;
+    };
+    Session: {
+      /** @description Jeton Sanctum (à garder en mémoire) */
+      token?: string;
+      /** @enum {string} */
+      token_type?: 'Bearer';
+      user?: components['schemas']['User'];
+    };
+    Request: {
+      /** Format: uuid */
+      id?: string;
+      type?: components['schemas']['RequestType'];
+      title?: string;
+      description?: string | null;
+      /** @description Entier FCFA */
+      budget_cap_xof?: number | null;
+      location?: string | null;
+      /** Format: date-time */
+      deadline_at?: string | null;
+      status?: components['schemas']['RequestStatus'];
+      /** @description Champs propres au type (voir RequestCreate) */
+      details?: Record<string, never>;
+      client_pseudonym?: string;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    RequestCreate: {
+      type: components['schemas']['RequestType'];
+      title: string;
+      description?: string;
+      budget_cap_xof?: number;
+      location?: string;
+      /** Format: date-time */
+      deadline_at?: string;
+      /** @description course : { items: [{label, quantity}], receipt_required } service : { category, appointment_at, report_expected } maison : { period_start, period_end, tasks, report_with_photos } construction : { milestones: [{label, amount_xof}], photos_dated } */
+      details?: Record<string, never>;
+    };
+    Offer: {
+      /** Format: uuid */
+      id?: string;
+      /** Format: uuid */
+      request_id?: string;
+      provider_pseudonym?: string;
+      provider_rating?: number | null;
+      price_xof?: number;
+      delay_hours?: number;
+      note?: string | null;
+      /** @enum {string} */
+      status?: 'proposed' | 'chosen' | 'rejected' | 'withdrawn';
+      /** Format: date-time */
+      created_at?: string;
+    };
+    StepCreate: {
+      /** @enum {string} */
+      kind:
+        | 'in_progress'
+        | 'proof_deposited'
+        | 'on_the_way'
+        | 'delivered'
+        | 'confirmed'
+        | 'cancelled';
+      note?: string;
+      /**
+       * Format: binary
+       * @description Photo/justificatif optionnel ≤ 5 Mo
+       */
+      file?: string;
+    };
+    OfferCreate: {
+      price_xof: number;
+      delay_hours: number;
+      note?: string;
+    };
+    Proof: {
+      /** Format: uuid */
+      id?: string;
+      url?: string;
+      mime?: string;
+      size?: number;
+      /**
+       * Format: date-time
+       * @description Date EXIF d'origine
+       */
+      taken_at?: string;
+      note?: string | null;
+    };
+    MissionStep: {
+      /** Format: uuid */
+      id?: string;
+      /** @enum {string} */
+      kind?:
+        | 'published'
+        | 'attributed'
+        | 'in_progress'
+        | 'proof_deposited'
+        | 'on_the_way'
+        | 'delivered'
+        | 'confirmed'
+        | 'cancelled'
+        | 'disputed';
+      note?: string | null;
+      proof?: components['schemas']['Proof'];
+      /** Format: date-time */
+      created_at?: string;
+    };
+    Message: {
+      /** Format: uuid */
+      id?: string;
+      sender_pseudonym?: string;
+      is_mine?: boolean;
+      /** @description Texte nettoyé */
+      body?: string;
+      /** @description true si le serveur a masqué le message */
+      masked?: boolean;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    Mission: {
+      /** Format: uuid */
+      id?: string;
+      /** Format: uuid */
+      request_id?: string;
+      status?: components['schemas']['MissionStatus'];
+      title?: string;
+      type?: components['schemas']['RequestType'];
+      price_xof?: number | null;
+      /** @description L'autre participant */
+      counterparty_pseudonym?: string;
+      /** @enum {string} */
+      my_role?: 'client' | 'provider';
+      /** @description Révélée seulement après choix d'offre (maisons) */
+      address?: string | null;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    MissionDetail: components['schemas']['Mission'] & {
+      steps?: components['schemas']['MissionStep'][];
+      proofs?: components['schemas']['Proof'][];
+      payment_state?: components['schemas']['PaymentState'];
+      review?: components['schemas']['Review'];
+      /** @description Jalons de paiement (missions construction) */
+      milestones?:
+        | {
+            label?: string;
             amount_xof?: number;
-            /** @description Index du jalon (missions construction), null sinon */
-            milestone_index?: number | null;
-            milestone_label?: string | null;
-            state?: components["schemas"]["PaymentState"];
-            reference?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-            timeline?: {
-                state?: string;
-                /** Format: date-time */
-                at?: string;
-            }[];
-        };
-        CallToken: {
-            token?: string;
-            /** @description URL du serveur LiveKit */
-            url?: string;
-            room?: string;
-            /** @description Pseudonyme du participant */
-            identity?: string;
-            /** Format: date-time */
-            expires_at?: string;
-        };
-        ProviderProfile: {
-            /** Format: uuid */
-            id?: string;
-            user_pseudonym?: string;
-            /** @enum {string} */
-            kind?: "livreur" | "prestataire" | "gardien";
-            /** @enum {string} */
-            status?: "pending" | "validated" | "rejected";
-            /** Format: date-time */
-            validated_at?: string | null;
-            rating_avg?: number | null;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        ProviderProfileCreate: {
-            /** @enum {string} */
-            kind: "livreur" | "prestataire" | "gardien";
-            city?: string;
-            /**
-             * Format: binary
-             * @description Image fictive ≤ 5 Mo
-             */
-            fictive_doc: string;
-        };
-        Alert: {
-            /** Format: uuid */
-            id?: string;
-            /** @description Jamais email/téléphone */
-            user_pseudonym?: string;
-            /** Format: uuid */
-            mission_id?: string | null;
-            /** @enum {string} */
-            kind?: "masked_message" | "blocked_message" | "repeated_detection";
-            score?: number;
-            decision?: string;
-            /** @enum {string} */
-            status?: "open" | "handled";
-            /** Format: date-time */
-            created_at?: string;
-        };
-        Dispute: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            payment_id?: string;
-            /** Format: uuid */
-            mission_id?: string;
-            amount_xof?: number;
-            reason?: string;
-            opened_by_pseudonym?: string;
-            /** @enum {string} */
-            state?: "open" | "resolved";
-            /** @enum {string|null} */
-            decision?: "pay" | "refund" | null;
-            motive?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        AppNotification: {
-            /** Format: uuid */
-            id?: string;
-            /** @description offer_received, offer_accepted, step, proof, delivered, review, payment, payment_confirmed, dispute, message, provider_decision */
-            type?: string;
-            title?: string;
-            body?: string;
-            /** @description Route interne à ouvrir */
-            link?: string | null;
-            /** Format: date-time */
-            read_at?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-        };
-        /** @description Événement du journal de détection (texte normalisé, jamais le brut) */
-        DetectionEvent: {
-            /** Format: uuid */
-            id?: string;
-            user_pseudonym?: string;
-            /** Format: uuid */
-            mission_id?: string | null;
-            normalized?: string;
-            rule_hits?: string[];
-            score?: number;
-            /** @enum {string} */
-            decision?: "masked" | "blocked";
-            /** Format: date-time */
-            created_at?: string;
-        };
-        SupervisionStats: {
-            users_total?: number;
-            users_active?: number;
-            users_restricted?: number;
-            requests_open?: number;
-            missions_active?: number;
-            payments_sequestre_xof?: number;
-            payments_cloture_xof?: number;
-            alerts_open?: number;
-            disputes_open?: number;
-            detections_7d?: number;
-        };
-        Supervision: {
-            stats?: components["schemas"]["SupervisionStats"];
-            detections?: components["schemas"]["DetectionEvent"][];
-            risky_users?: {
-                user_pseudonym?: string;
-                detections?: number;
-                last_score?: number;
-            }[];
-        };
-        Error: {
-            message?: string;
-            attempts_left?: number | null;
-        };
-        ValidationErrors: {
-            message?: string;
-            errors?: {
-                [key: string]: string[];
-            };
-        };
+          }[]
+        | null;
+      request?: components['schemas']['Request'];
+      /** @description Compte rendu post-intervention (services, maison) */
+      report?: {
+        body?: string;
+        /** Format: date-time */
+        created_at?: string;
+      } | null;
     };
-    responses: {
-        /** @description Erreurs de validation Laravel */
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ValidationErrors"];
-            };
-        };
+    Review: {
+      /** Format: uuid */
+      id?: string;
+      rating?: number;
+      comment?: string | null;
+      /** @description Jamais email/téléphone */
+      author_pseudonym?: string;
+      /** Format: date-time */
+      created_at?: string;
     };
-    parameters: {
-        Uuid: string;
-        IdempotencyKey: string;
+    Payment: {
+      /** Format: uuid */
+      id?: string;
+      /** Format: uuid */
+      mission_id?: string;
+      amount_xof?: number;
+      /** @description Index du jalon (missions construction), null sinon */
+      milestone_index?: number | null;
+      milestone_label?: string | null;
+      state?: components['schemas']['PaymentState'];
+      reference?: string | null;
+      /** Format: date-time */
+      created_at?: string;
+      timeline?: {
+        state?: string;
+        /** Format: date-time */
+        at?: string;
+      }[];
     };
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    CallToken: {
+      token?: string;
+      /** @description URL du serveur LiveKit */
+      url?: string;
+      room?: string;
+      /** @description Pseudonyme du participant */
+      identity?: string;
+      /** Format: date-time */
+      expires_at?: string;
+    };
+    ProviderProfile: {
+      /** Format: uuid */
+      id?: string;
+      user_pseudonym?: string;
+      /** @enum {string} */
+      kind?: 'livreur' | 'prestataire' | 'gardien';
+      /** @enum {string} */
+      status?: 'pending' | 'validated' | 'rejected';
+      /** Format: date-time */
+      validated_at?: string | null;
+      rating_avg?: number | null;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    ProviderProfileCreate: {
+      /** @enum {string} */
+      kind: 'livreur' | 'prestataire' | 'gardien';
+      city?: string;
+      /**
+       * Format: binary
+       * @description Image fictive ≤ 5 Mo
+       */
+      fictive_doc: string;
+    };
+    Alert: {
+      /** Format: uuid */
+      id?: string;
+      /** @description Jamais email/téléphone */
+      user_pseudonym?: string;
+      /** Format: uuid */
+      mission_id?: string | null;
+      /** @enum {string} */
+      kind?: 'masked_message' | 'blocked_message' | 'repeated_detection';
+      score?: number;
+      decision?: string;
+      /** @enum {string} */
+      status?: 'open' | 'handled';
+      /** Format: date-time */
+      created_at?: string;
+    };
+    Dispute: {
+      /** Format: uuid */
+      id?: string;
+      /** Format: uuid */
+      payment_id?: string;
+      /** Format: uuid */
+      mission_id?: string;
+      amount_xof?: number;
+      reason?: string;
+      opened_by_pseudonym?: string;
+      /** @enum {string} */
+      state?: 'open' | 'resolved';
+      /** @enum {string|null} */
+      decision?: 'pay' | 'refund' | null;
+      motive?: string | null;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    AppNotification: {
+      /** Format: uuid */
+      id?: string;
+      /** @description offer_received, offer_accepted, step, proof, delivered, review, payment, payment_confirmed, dispute, message, provider_decision */
+      type?: string;
+      title?: string;
+      body?: string;
+      /** @description Route interne à ouvrir */
+      link?: string | null;
+      /** Format: date-time */
+      read_at?: string | null;
+      /** Format: date-time */
+      created_at?: string;
+    };
+    /** @description Événement du journal de détection (texte normalisé, jamais le brut) */
+    DetectionEvent: {
+      /** Format: uuid */
+      id?: string;
+      user_pseudonym?: string;
+      /** Format: uuid */
+      mission_id?: string | null;
+      normalized?: string;
+      rule_hits?: string[];
+      score?: number;
+      /** @enum {string} */
+      decision?: 'masked' | 'blocked';
+      /** Format: date-time */
+      created_at?: string;
+    };
+    SupervisionStats: {
+      users_total?: number;
+      users_active?: number;
+      users_restricted?: number;
+      requests_open?: number;
+      missions_active?: number;
+      payments_sequestre_xof?: number;
+      payments_cloture_xof?: number;
+      alerts_open?: number;
+      disputes_open?: number;
+      detections_7d?: number;
+    };
+    Supervision: {
+      stats?: components['schemas']['SupervisionStats'];
+      detections?: components['schemas']['DetectionEvent'][];
+      risky_users?: {
+        user_pseudonym?: string;
+        detections?: number;
+        last_score?: number;
+      }[];
+    };
+    Error: {
+      message?: string;
+      attempts_left?: number | null;
+    };
+    ValidationErrors: {
+      message?: string;
+      errors?: {
+        [key: string]: string[];
+      };
+    };
+  };
+  responses: {
+    /** @description Erreurs de validation Laravel */
+    ValidationError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ValidationErrors'];
+      };
+    };
+  };
+  parameters: {
+    Uuid: string;
+    IdempotencyKey: string;
+  };
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;

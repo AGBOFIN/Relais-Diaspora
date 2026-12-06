@@ -529,6 +529,12 @@ export const handlers = [
     };
     db.missions.set(mission.id, mission);
     db.messages.set(mission.id, []);
+    // Code de remise unique par mission, connu du client seul.
+    db.deliveryCodes.set(mission.id, {
+      code: `RD-${String((crypto.getRandomValues(new Uint32Array(1))[0]! % 9000) + 1000)}`,
+      used: false,
+      expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+    });
     if (provider?.id) {
       notify(
         provider.id,
@@ -738,8 +744,12 @@ export const handlers = [
     if (!user) return json({ message: 'Non authentifié.' }, 401);
     const m = db.missions.get(String(params.id));
     if (!m || m.client_id !== user.id) return forbidden('Code réservé au client.');
-    const dc = db.deliveryCodes.get(m.id) ?? { code: 'RD-0000', used: false };
-    return json({ code: dc.code, expires_at: new Date(Date.now() + 3600_000).toISOString() });
+    const dc = db.deliveryCodes.get(m.id) ?? {
+      code: 'RD-0000',
+      used: false,
+      expires_at: new Date().toISOString(),
+    };
+    return json({ code: dc.code, expires_at: dc.expires_at });
   }),
 
   http.post(`${API}/missions/:id/delivery-code/verify`, async ({ request, params }) => {
@@ -752,6 +762,8 @@ export const handlers = [
     const attempts = (db.deliveryAttempts.get(m.id) ?? 0) + 1;
     db.deliveryAttempts.set(m.id, attempts);
     if (attempts > 5) return json({ message: 'Trop de tentatives. Contactez le support.' }, 422);
+    if (dc?.expires_at && Date.parse(dc.expires_at) < Date.now())
+      return json({ message: 'Code expiré — demandez un nouveau code au client.' }, 410);
     if (!dc || dc.used || dc.code !== body.code) {
       return json({ message: 'Code invalide.', attempts_left: 5 - attempts }, 422);
     }
