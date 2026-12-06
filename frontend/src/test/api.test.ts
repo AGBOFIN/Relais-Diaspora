@@ -576,4 +576,46 @@ describe('API simulée (MSW)', () => {
       status: 409,
     });
   });
+
+  it('remise : code unique généré à la mission, un seul usage', async () => {
+    // Le client choisit l'offre Kofi → nouvelle mission avec code généré.
+    await loginAs('client@demo.test');
+    const requests = await api<{ data: { id: string; title: string }[] }>(`/requests`);
+    const conso = requests.data.find((r) => r.title === 'Rénovation chambre')!;
+    const offers = await api<{ data: { id: string }[] }>(`/requests/${conso.id}/offers`);
+    const mission = await api<{ id: string }>(`/requests/${conso.id}/choose-offer`, {
+      method: 'POST',
+      body: { offer_id: offers.data[0]!.id },
+      idempotencyKey: 'test-choose-remise',
+    });
+
+    // Le client récupère son code (pas RD-0000).
+    const dc = await api<{ code: string; expires_at: string }>(
+      `/missions/${mission.id}/delivery-code`,
+    );
+    expect(dc.code).toMatch(/^RD-\d{4}$/);
+    expect(dc.code).not.toBe('RD-0000');
+
+    // Mauvais code → 422 avec tentatives restantes ; bon code → livrée.
+    await loginAs('livreur@demo.test');
+    await expect(
+      api(`/missions/${mission.id}/delivery-code/verify`, {
+        method: 'POST',
+        body: { code: 'RD-0000' },
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    const delivered = await api<{ status: string }>(
+      `/missions/${mission.id}/delivery-code/verify`,
+      { method: 'POST', body: { code: dc.code } },
+    );
+    expect(delivered.status).toBe('livree');
+
+    // Usage unique : une seconde validation échoue.
+    await expect(
+      api(`/missions/${mission.id}/delivery-code/verify`, {
+        method: 'POST',
+        body: { code: dc.code },
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+  });
 });

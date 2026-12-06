@@ -50,7 +50,7 @@ export const db = {
   missions: new Map<string, StoredMission>(),
   messages: new Map<string, Message[]>(), // missionId -> messages
   payments: new Map<string, Payment & { mission_id: string }>(),
-  deliveryCodes: new Map<string, { code: string; used: boolean }>(), // missionId
+  deliveryCodes: new Map<string, { code: string; used: boolean; expires_at?: string }>(), // missionId
   providerProfiles: new Map<string, ProviderProfile & { user_id: string; decision?: string }>(),
   alerts: [] as Alert[],
   detectionEvents: [] as DetectionEvent[],
@@ -327,7 +327,11 @@ function seed(): void {
     ],
   };
   db.payments.set(payment.id, payment);
-  db.deliveryCodes.set(mission.id, { code: 'RD-4821', used: false });
+  db.deliveryCodes.set(mission.id, {
+    code: 'RD-4821',
+    used: false,
+    expires_at: iso(24),
+  });
 
   // --- Mission terminée avec avis (illustre l'affichage des notes) ---
   const reqTermine: Request & { client_id: string } = {
