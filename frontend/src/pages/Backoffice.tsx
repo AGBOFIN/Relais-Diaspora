@@ -3,6 +3,7 @@ import { useAuth } from '../lib/auth';
 import {
   useAlerts,
   useDisputes,
+  useHandleAlert,
   useManagerUsers,
   usePendingProviders,
   useResolveDispute,
@@ -17,7 +18,13 @@ import { Textarea } from '../components/ui/Field';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { formatXof, formatDateTime } from '../lib/format';
-import type { Role, UserStatus } from '../lib/types';
+import type { Alert, Role, UserStatus } from '../lib/types';
+
+const ALERT_LABEL: Record<Alert['kind'], string> = {
+  blocked_message: 'Message bloqué',
+  masked_message: 'Message masqué',
+  repeated_detection: 'Détections répétées — restriction',
+};
 
 type Tab = 'providers' | 'alerts' | 'disputes' | 'supervision' | 'users';
 
@@ -126,6 +133,7 @@ function ProvidersTab() {
 
 function AlertsTab() {
   const { data: alerts, isLoading, isError, refetch } = useAlerts(true);
+  const handleAlert = useHandleAlert();
   if (isLoading) return <SkeletonList rows={3} />;
   if (isError) return <ErrorState onRetry={() => void refetch()} />;
   if (!alerts?.length)
@@ -142,16 +150,27 @@ function AlertsTab() {
               <div>
                 <p className="font-semibold text-encre">{a.user_pseudonym}</p>
                 <p className="text-sm text-gris">
-                  {a.kind === 'blocked_message' ? 'Message bloqué' : 'Message masqué'} · score{' '}
-                  {a.score} · {formatDateTime(a.created_at)}
+                  {ALERT_LABEL[a.kind]} · score {a.score} · {formatDateTime(a.created_at)}
                 </p>
                 {a.mission_id && (
                   <p className="text-xs text-gris">Mission {a.mission_id.slice(0, 8)}…</p>
                 )}
               </div>
-              <Tag tone={a.status === 'open' ? 'rouge' : 'vert'}>
-                {a.status === 'open' ? 'À traiter' : 'Traité'}
-              </Tag>
+              <div className="flex shrink-0 items-center gap-2">
+                <Tag tone={a.status === 'open' ? 'rouge' : 'vert'}>
+                  {a.status === 'open' ? 'À traiter' : 'Traité'}
+                </Tag>
+                {a.status === 'open' && (
+                  <Button
+                    variant="secondary"
+                    className="!px-3 !py-1 text-xs"
+                    loading={handleAlert.isPending}
+                    onClick={() => handleAlert.mutate(a.id)}
+                  >
+                    Marquer traitée
+                  </Button>
+                )}
+              </div>
             </div>
           </Card>
         </li>

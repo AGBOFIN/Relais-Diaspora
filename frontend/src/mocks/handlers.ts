@@ -112,6 +112,10 @@ function recordDetection(user: StoredUser): void {
       status: 'open',
       created_at: new Date().toISOString(),
     });
+    notifyManagers(
+      'Utilisateur restreint automatiquement',
+      `${user.pseudonym} a été restreint après 3 détections de coordonnées sous 7 jours.`,
+    );
     logRestriction(
       user,
       'restricted',
@@ -191,6 +195,15 @@ function notify(
 // L'autre participant d'une mission (acteur exclu).
 function missionCounterpartyId(m: StoredMission, actorId: string): string {
   return m.client_id === actorId ? m.provider_id : m.client_id;
+}
+
+// Alerte au responsable : notification in-app à tous les managers/admins.
+function notifyManagers(title: string, body: string): void {
+  for (const u of db.users.values()) {
+    if (u.role === 'manager' || u.role === 'admin') {
+      notify(u.id, 'alert', title, body, '/gestion');
+    }
+  }
 }
 
 // ---------- Handlers ----------
@@ -942,6 +955,10 @@ export const handlers = [
         decision: detection.blocked ? 'blocked' : 'masked',
         created_at: new Date().toISOString(),
       });
+      notifyManagers(
+        detection.blocked ? 'Message bloqué' : 'Contact masqué',
+        `${user.pseudonym} a tenté de partager une coordonnée dans la mission ${m.id.slice(0, 8)}… (score ${detection.score}).`,
+      );
     }
     if (detection.blocked) {
       // Message bloqué : on n'enregistre que l'avertissement, pas le contenu.
@@ -1250,6 +1267,16 @@ export const handlers = [
     if (!user || !['manager', 'admin'].includes(user.role))
       return forbidden('Rôle responsable requis.');
     return json({ data: db.alerts });
+  }),
+
+  http.patch(`${API}/manager/alerts/:id`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    const alert = db.alerts.find((a) => a.id === String(params.id));
+    if (!alert) return json({ message: 'Alerte introuvable.' }, 404);
+    alert.status = 'handled';
+    return json({ data: alert });
   }),
 
   http.get(`${API}/manager/disputes`, ({ request }) => {

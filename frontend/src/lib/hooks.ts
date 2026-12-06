@@ -515,6 +515,16 @@ export function useAlerts(enabled: boolean) {
     queryFn: () => api<{ data: Alert[] }>('/manager/alerts'),
     select: (d) => d.data,
     enabled,
+    // Sans Reverb, les nouvelles alertes apparaissent par polling.
+    refetchInterval: 30_000,
+  });
+}
+
+export function useHandleAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ data: Alert }>(`/manager/alerts/${id}`, { method: 'PATCH' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['manager-alerts'] }),
   });
 }
 
