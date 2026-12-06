@@ -2083,6 +2083,7 @@ export interface components {
             provider_rating?: number | null;
             price_xof?: number;
             delay_hours?: number;
+            note?: string | null;
             /** @enum {string} */
             status?: "proposed" | "chosen" | "rejected" | "withdrawn";
             /** Format: date-time */
