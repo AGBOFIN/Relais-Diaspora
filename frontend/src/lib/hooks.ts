@@ -310,6 +310,8 @@ export function useMessages(missionId: string | undefined) {
     queryFn: () => api<{ data: Message[] }>(`/missions/${missionId}/messages`),
     select: (d) => d.data,
     enabled: !!missionId,
+    // Sans Reverb (WebSocket backend), le chat se rafraîchit par polling.
+    refetchInterval: 15_000,
   });
 }
 
