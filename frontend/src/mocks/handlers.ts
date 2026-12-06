@@ -769,6 +769,40 @@ export const handlers = [
     return json(rest);
   }),
 
+  // Annulation par le client, possible avant la mise en route.
+  // Un paiement séquestré est alors remboursé.
+  http.post(`${API}/missions/:id/cancel`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.status === 'restricted') return restrictedError();
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id) return forbidden('Seul le client peut annuler la mission.');
+    if (!['attribuee', 'en_cours', 'preuve_deposee'].includes(m.status))
+      return json(
+        { message: 'Annulation impossible à ce stade — ouvrez un litige si besoin.' },
+        409,
+      );
+
+    m.status = 'annulee';
+    m.steps.push(
+      missionStep('cancelled', 'Mission annulée par le client', new Date().toISOString()),
+    );
+    const payment = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    if (payment && ['sequestre', 'verse', 'attente_confirmation'].includes(payment.state)) {
+      payment.state = 'rembourse';
+      payment.timeline?.push({ state: 'rembourse', at: new Date().toISOString() });
+    }
+    notify(
+      m.provider_id,
+      'step',
+      'Mission annulée',
+      `Le client a annulé « ${m.title} ».`,
+      `/missions/${m.id}`,
+    );
+    return json({ message: 'Mission annulée.' });
+  }),
+
   http.post(`${API}/missions/:id/call-token`, ({ request, params }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);

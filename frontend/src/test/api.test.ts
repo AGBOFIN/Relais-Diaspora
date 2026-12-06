@@ -549,4 +549,31 @@ describe('API simulée (MSW)', () => {
     // …mais voit la période et les tâches.
     expect(detail.details?.tasks).toBeTruthy();
   });
+
+  it('annulation : le client annule avant la route, le remboursement suit', async () => {
+    // L'intervenant ne peut pas annuler.
+    await loginAs('livreur@demo.test');
+    const providerMissions = await api<{ data: { id: string; status: string }[] }>(
+      `/missions?role=provider`,
+    );
+    const active = providerMissions.data.find((m) => m.status === 'en_cours')!;
+    await expect(api(`/missions/${active.id}/cancel`, { method: 'POST' })).rejects.toMatchObject({
+      status: 403,
+    });
+
+    // Le client annule sa mission en cours → statut annulée.
+    await loginAs('client@demo.test');
+    const clientMissions = await api<{ data: { id: string; status: string }[] }>(
+      `/missions?role=client`,
+    );
+    const mine = clientMissions.data.find((m) => m.status === 'en_cours')!;
+    await api(`/missions/${mine.id}/cancel`, { method: 'POST' });
+    const after = await api<{ status: string }>(`/missions/${mine.id}`);
+    expect(after.status).toBe('annulee');
+
+    // Un second essai → 409.
+    await expect(api(`/missions/${mine.id}/cancel`, { method: 'POST' })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
 });

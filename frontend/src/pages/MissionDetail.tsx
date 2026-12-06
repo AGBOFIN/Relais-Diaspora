@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   useAddStep,
+  useCancelMission,
   useConfirmPayment,
   useCreatePayment,
   useUploadProof,
@@ -27,6 +28,7 @@ import { ErrorState } from '../components/ui/States';
 import { RequestDetailsCard } from '../components/RequestDetailsCard';
 import { IconPin } from '../components/ui/icons';
 import { Input, Select, Textarea } from '../components/ui/Field';
+import { Modal } from '../components/ui/Modal';
 import { formatXof, formatDateTime } from '../lib/format';
 import { isAcceptedImage, MAX_IMAGE_BYTES } from '../lib/image';
 import { requestTypeLabel } from './MissionsHome';
@@ -130,7 +132,9 @@ export default function MissionDetail() {
   const [rating, setRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reportText, setReportText] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const submitReport = useSubmitReport(id ?? '');
+  const cancelMission = useCancelMission(id ?? '');
   // Compte rendu attendu pour les services et le gardiennage de maison.
   const reportExpected = !!(
     mission?.request?.details?.report_expected || mission?.request?.details?.report_with_photos
@@ -616,6 +620,49 @@ export default function MissionDetail() {
           </form>
         </Card>
       )}
+
+      {/* Annulation (client, avant la mise en route) */}
+      {isClient && ['attribuee', 'en_cours', 'preuve_deposee'].includes(mission.status) && (
+        <Card className="border-red-200">
+          <h2 className="mb-1 font-display font-bold text-encre">Annuler la mission</h2>
+          <p className="mb-3 text-sm text-gris">
+            Possible avant la mise en route. Un paiement déjà séquestré sera remboursé.
+          </p>
+          <Button variant="danger" onClick={() => setConfirmCancel(true)}>
+            Annuler la mission
+          </Button>
+        </Card>
+      )}
+
+      <Modal
+        open={confirmCancel}
+        title="Annuler la mission"
+        onClose={() => setConfirmCancel(false)}
+      >
+        <p className="mb-4 text-sm text-gris">
+          La mission « {mission.title} » sera annulée définitivement.{' '}
+          {mission.counterparty_pseudonym} en sera informé
+          {mission.price_xof != null && ' et le montant séquestré remboursé'}.
+        </p>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => setConfirmCancel(false)}>
+            Retour
+          </Button>
+          <Button
+            variant="danger"
+            className="flex-1"
+            loading={cancelMission.isPending}
+            onClick={() =>
+              cancelMission.mutate(undefined, {
+                onSuccess: () => setConfirmCancel(false),
+                onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Erreur'),
+              })
+            }
+          >
+            Confirmer l'annulation
+          </Button>
+        </div>
+      </Modal>
 
       {/* Chat */}
       <Card>
