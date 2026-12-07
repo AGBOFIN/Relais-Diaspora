@@ -29,7 +29,8 @@ Comptes de démonstration (MSW) :
 | `VITE_API_URL`     | Base de l'API (vide = même origine via proxy Vite/Nginx)        |
 | `VITE_USE_MSW`     | `true` = API simulée par MSW (défaut dev)                       |
 | `VITE_REVERB_*`    | Connexion temps réel (Laravel Echo / Reverb) — vide = désactivé |
-| `VITE_LIVEKIT_URL` | URL du serveur LiveKit pour l'appel audio                       |
+| `VITE_LIVEKIT_URL` | URL du serveur LiveKit pour l'appel audio/vidéo                |
+| `VITE_VAPID_PUBLIC_KEY` | Clé VAPID pour le Web Push — vide = abonnement factice (démo) |
 
 Pour brancher la vraie API : renseigner `VITE_API_URL` et `VITE_USE_MSW=false`.
 Le contrat est `openapi.yaml` à la racine ; régénérer les types :
@@ -45,6 +46,17 @@ Le contrat est `openapi.yaml` à la racine ; régénérer les types :
 | `npm run test`      | Vitest + Testing Library                           |
 | `npm run test:e2e`  | Playwright (mobile + desktop)                      |
 | `npm run api:types` | Génère `src/api/schema.d.ts` depuis `openapi.yaml` |
+
+## Fonctionnalités
+
+Demandes (course/service/maison/construction), offres et choix, frise de
+mission avec preuves photo et compte rendu, code de remise à usage unique,
+chat filtré des coordonnées, paiement séquestré à double confirmation OTP
+(paiement par jalons en construction), litiges, appel LiveKit sans numéro,
+notifications in-app + Web Push, PWA installable et hors ligne (IndexedDB +
+file d'actions), back-office (validation, alertes, litiges, supervision,
+restrictions de comptes), suppression de compte et consentement (loi
+togolaise 2019-014).
 
 ## Architecture (décisions)
 
@@ -77,5 +89,6 @@ il sert l'API sous `/api/` et Reverb sous `/app` (voir `frontend/nginx.conf`).
 - Vitest : formatage FCFA, détection de contacts, composants UI, et une suite
   d'intégration MSW (login/OTP, masquage chat, idempotence paiement, code de
   remise, gardes back-office, absence d'email/téléphone dans les réponses).
-- Playwright (`e2e/client.spec.ts`) : parcours connexion→missions, message avec
-  coordonnées bloqué, garde de route `/gestion`.
+- Playwright (`e2e/`) : parcours complet mission (étapes → code de remise →
+  versement OTP → réception OTP → avis), message avec coordonnées bloqué,
+  appel vidéo, gardes de route, specs mobiles + desktop.
