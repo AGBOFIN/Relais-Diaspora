@@ -2,41 +2,17 @@
 
 use App\Modules\Requests\Infrastructure\Models\Mission;
 use App\Modules\Requests\Infrastructure\Models\Offer;
-use Tests\TestCase;
 
 /*
 |--------------------------------------------------------------------------
 | GET /missions + GET /missions/{id} — périmètre et confidentialité
 |--------------------------------------------------------------------------
+| `demoMission()` est un helper global défini dans tests/Pest.php.
 */
 
-function demoMission(TestCase $test): array
-{
-    [$client, $clientToken] = registerAndVerify($test, ['email' => 'mc@demo.test']);
-    [$provider, $providerToken] = validatedProvider($test, [
-        'pseudonym' => 'Kofi', 'email' => 'mp@demo.test',
-    ]);
-    [$other] = makeUser(['email' => 'mo@demo.test']);
-
-    $request = publishedRequest($client, [
-        'title' => 'Mission test', 'location' => 'Adresse X',
-    ]);
-    $offer = Offer::create([
-        'request_id' => $request->id, 'provider_id' => $provider->id,
-        'price_xof' => 9000, 'delay_hours' => 5, 'status' => 'proposed',
-    ]);
-
-    withToken($test, $clientToken)
-        ->postJson("/api/v1/requests/{$request->id}/choose-offer", ['offer_id' => $offer->id])
-        ->assertOk();
-
-    $mission = Mission::where('request_id', $request->id)->sole();
-
-    return [$client, $clientToken, $provider, $providerToken, $other, $mission];
-}
-
 test('GET /missions : chacun voit ses missions dans sa casquette', function () {
-    [$client, $clientToken, $provider, $providerToken, $other, $mission] = demoMission($this);
+    [$client, $clientToken, $provider, $providerToken, $mission] = demoMission($this);
+    [$other] = makeUser(['email' => 'tiers-missions@demo.test']);
 
     // Client : la mission avec my_role=client, contrepartie = provider.
     $response = withToken($this, $clientToken)->getJson('/api/v1/missions')->assertOk();
@@ -60,7 +36,8 @@ test('GET /missions : chacun voit ses missions dans sa casquette', function () {
 });
 
 test('GET /missions/{id} : détail avec frise ; 403 pour un tiers', function () {
-    [$client, $clientToken, $provider, $providerToken, $other, $mission] = demoMission($this);
+    [$client, $clientToken, $provider, $providerToken, $mission] = demoMission($this);
+    [$other] = makeUser(['email' => 'tiers-detail@demo.test']);
 
     // Détail client : steps présentes (published + attributed).
     $response = withToken($this, $clientToken)

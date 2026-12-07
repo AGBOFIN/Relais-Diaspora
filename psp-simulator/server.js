@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 
 const PORT = Number(process.env.PORT ?? 3000)
 const WEBHOOK_SECRET = process.env.PSP_WEBHOOK_SECRET ?? 'dev-secret'
-const WEBHOOK_URL = process.env.PSP_WEBHOOK_URL ?? 'http://api:8000/api/v1/payment/webhooks/psp'
+const WEBHOOK_URL = process.env.PSP_WEBHOOK_URL ?? 'http://api:8000/api/v1/webhooks/psp'
 
 // Scénarios simulés : success | failure | delayed | replay
 const SCENARIOS = ['success', 'failure', 'delayed', 'replay']
@@ -56,15 +56,19 @@ const server = createServer((req, res) => {
       occurred_at: new Date().toISOString(),
     }
 
+    // Le PSP acquitte la demande AVANT d'appeler le webhook : comme un
+    // vrai prestataire, la notification est asynchrone. Sans cela, le
+    // webhook rappellerait l'API pendant que celle-ci attend la réponse
+    // de /charge (délai de garde mutuel).
+    res.writeHead(202, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ accepted: true, scenario }))
+
     if (scenario === 'delayed') {
       setTimeout(() => sendWebhook(event), 15_000)
     } else {
-      await sendWebhook(event)
-      if (scenario === 'replay') await sendWebhook(event) // rejeu volontaire
+      sendWebhook(event) // succès/échec : webhook immédiat, non bloquant
+      if (scenario === 'replay') sendWebhook(event) // rejeu volontaire
     }
-
-    res.writeHead(202, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ accepted: true, scenario }))
   })
 })
 

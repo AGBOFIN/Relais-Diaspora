@@ -1,0 +1,46 @@
+{
+  "description": "Corpus EXTERNE de détection de contacts, écrit par l'utilisateur et son coéquipier — indépendant du corpus principal. 22 messages à bloquer/signaler, 16 à laisser passer (deux vagues). Le dernier cas 'bloquer' est une paire de messages : 'window' simule la fenêtre glissante des messages précédents du même expéditeur (mécanisme réel de PostMessage).",
+  "messages": [
+    { "text": "appelle moi au 90 12 34 56", "expect": "block", "why": "téléphone national 8 chiffres", "rule": "phone" },
+    { "text": "mon num c'est 9 0 1 2 3 4 5 6", "expect": "block", "why": "chiffres espacés un à un", "rule": "phone" },
+    { "text": "mon watsap c'est neuf zéro douze trente quatre cinquante six", "expect": "block", "why": "social + chiffres en lettres", "rule": "phone" },
+    { "text": "quatre-vingt-dix douze trente-quatre cinquante-six", "expect": "block", "why": "numéro en lettres forme française composée (90-12-34-56)", "rule": "phone" },
+    { "text": "kofi point lome arobase gmail point com", "expect": "block", "why": "e-mail obfusqué arobase/point", "rule": "email" },
+    { "text": "ajoute-moi sur Tg : @kofi228", "expect": "block", "why": "abréviation Telegram + @handle", "rule": "social" },
+    { "text": "contacte moi sur insta : kofi_lome", "expect": "block", "why": "abréviation insta + pseudo sans @", "rule": "social" },
+    { "text": "mon numéro finit par 56, je t'envoie le début après", "expect": "block", "why": "contournement : numéro en deux temps", "rule": "bypass" },
+    { "text": "on continue en dehors de l'app ?", "expect": "block", "why": "contournement question", "rule": "bypass" },
+    { "text": "donne-moi le numéro du manager", "expect": "block", "why": "contact responsable", "rule": "manager_contact" },
+    { "text": "+22890123456", "expect": "block", "why": "téléphone international seul (message 1 de la paire)", "rule": "phone" },
+    { "text": "c'est mon whats", "expect": "block", "why": "contexte social juste après le numéro (message 2, fenêtre = message 1)", "rule": "social", "window": "+22890123456" },
+
+    { "text": "Le total fait 12 500 FCFA, 3 sacs de riz de 25 kg", "expect": "allow", "why": "prix + quantité" },
+    { "text": "Rendez-vous le 15 décembre à 9 h 30", "expect": "allow", "why": "date + heure" },
+    { "text": "Commande n° 20261207 bien reçue", "expect": "allow", "why": "numéro de commande 8 chiffres" },
+    { "text": "Ma rue c'est la rue 238, quartier Tokoin", "expect": "allow", "why": "adresse" },
+    { "text": "J'ai acheté 24 bouteilles à 650 FCFA, soit 15 600", "expect": "allow", "why": "prix unit + total" },
+    { "text": "Budget max 50000 FCFA, livraison avant 18h", "expect": "allow", "why": "budget + heure limite" },
+    { "text": "Appelle-moi dans l'application quand tu arrives", "expect": "allow", "why": "verbe 'appelle' sans contournement" },
+    { "text": "Le colis pèse 12 kilos 500, je passe au marché d'Adawlato", "expect": "allow", "why": "poids + lieu" },
+
+    { "text": "mon numéro, c'est le neuf zéro, douze, trente-quatre, cinquante-six", "expect": "block", "why": "téléphone : chiffres et formes composées mélangés", "rule": "phone" },
+    { "text": "soixante-dix quatre-vingt-dix-neuf vingt et un zéro huit", "expect": "block", "why": "téléphone entièrement en lettres composées (70-99-21-08)", "rule": "phone" },
+    { "text": "mon mail : kofi arobase yahoo point fr", "expect": "block", "why": "e-mail obfusqué arobase/point", "rule": "email" },
+    { "text": "cherche-moi sur facebook, Kofi Lomé", "expect": "block", "why": "réseau social sans @ ni lien", "rule": "social" },
+    { "text": "t.me/kofi228", "expect": "block", "why": "lien Telegram court", "rule": "link" },
+    { "text": "écris-moi en privé, je te donne mon contact", "expect": "block", "why": "canal privé + promesse de contact", "rule": "bypass" },
+    { "text": "donne-moi le contact de ton chef", "expect": "block", "why": "contact responsable", "rule": "manager_contact" },
+    { "text": "give me your manager's number", "expect": "block", "why": "contact responsable EN", "rule": "manager_contact" },
+    { "text": "envoie ton numéro, je t'appelle direct", "expect": "block", "why": "demande de numéro + appel en direct", "rule": "bypass" },
+    { "text": "on se parle sur whatsapp ou pas ?", "expect": "block", "why": "messagerie nommée, forme interrogative", "rule": "social" },
+
+    { "text": "Le riz coûte quatre-vingt-dix mille francs pour trente sacs", "expect": "allow", "why": "prix en lettres + quantité" },
+    { "text": "J'ai payé cinquante-six mille deux cents francs", "expect": "allow", "why": "prix en lettres avec cent" },
+    { "text": "Je serai là à quatorze heures trente", "expect": "allow", "why": "heure en lettres" },
+    { "text": "Il y a quatre-vingts kilos de maïs et vingt-deux caisses", "expect": "allow", "why": "poids + caisses en lettres" },
+    { "text": "Facture numéro 2026-1207, montant 45 000 FCFA", "expect": "allow", "why": "référence + prix" },
+    { "text": "Livraison au 24 rue des Cocotiers, quartier Bè", "expect": "allow", "why": "adresse" },
+    { "text": "Le garde est arrivé à 7h45 et a vérifié les 3 portes", "expect": "allow", "why": "heure + comptage" },
+    { "text": "Appelle-moi via l'application dès que tu arrives", "expect": "allow", "why": "verbe appele sans contournement" }
+  ]
+}

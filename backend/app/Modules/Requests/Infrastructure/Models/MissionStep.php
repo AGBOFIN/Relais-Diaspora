@@ -16,8 +16,10 @@ use Illuminate\Support\Carbon;
  * @property string $mission_id
  * @property MissionStepKind $kind
  * @property string|null $note
+ * @property string|null $proof_id
  * @property Carbon $created_at
  * @property-read Mission $mission
+ * @property-read Proof|null $proof
  */
 class MissionStep extends Model
 {
@@ -25,7 +27,7 @@ class MissionStep extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['mission_id', 'kind', 'note'];
+    protected $fillable = ['mission_id', 'kind', 'note', 'proof_id'];
 
     protected function casts(): array
     {
@@ -39,5 +41,11 @@ class MissionStep extends Model
     public function mission(): BelongsTo
     {
         return $this->belongsTo(Mission::class);
+    }
+
+    /** @return BelongsTo<Proof, $this> */
+    public function proof(): BelongsTo
+    {
+        return $this->belongsTo(Proof::class);
     }
 }

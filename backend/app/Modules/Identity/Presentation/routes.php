@@ -2,7 +2,9 @@
 
 use App\Modules\Identity\Presentation\Http\Controllers\AuthController;
 use App\Modules\Identity\Presentation\Http\Controllers\ManagerProviderProfileController;
+use App\Modules\Identity\Presentation\Http\Controllers\ManagerUserController;
 use App\Modules\Identity\Presentation\Http\Controllers\ProviderProfileController;
+use App\Modules\Identity\Presentation\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,10 +32,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/providers/me/profile', [ProviderProfileController::class, 'store'])
         ->middleware('role:provider');
     Route::get('/providers/me', [ProviderProfileController::class, 'me']);
+
+    // Abonnement Web Push (endpoint + clés navigateur).
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store']);
 });
 
 // --- Back-office : validation des intervenants (manager ou admin) ---
 Route::middleware(['auth:sanctum', 'role:manager,admin'])->group(function () {
     Route::get('/manager/providers', [ManagerProviderProfileController::class, 'index']);
     Route::post('/manager/providers/{profile}/validate', [ManagerProviderProfileController::class, 'validate']);
+});
+
+// --- Back-office : gestion des rôles (administrateur uniquement) ---
+Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
+    Route::get('/manager/users', [ManagerUserController::class, 'index']);
 });

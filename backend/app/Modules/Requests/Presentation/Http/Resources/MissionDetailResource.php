@@ -7,8 +7,7 @@ use Illuminate\Http\Request as HttpRequest;
 
 /**
  * Détail d'une mission (schéma MissionDetail du contrat = Mission +
- * steps + proofs + payment_state). Preuves et paiement arrivent aux
- * lots suivants : listes vides / null conformes au schéma.
+ * steps + proofs + payment_state).
  *
  * @mixin Mission
  */
@@ -19,8 +18,8 @@ class MissionDetailResource extends MissionResource
     {
         return parent::toArray($request) + [
             'steps' => MissionStepResource::collection($this->steps)->resolve($request),
-            'proofs' => [],
-            'payment_state' => null,
+            'proofs' => ProofResource::collection($this->proofs)->resolve($request),
+            'payment_state' => $this->payment?->state->value,
         ];
     }
 }

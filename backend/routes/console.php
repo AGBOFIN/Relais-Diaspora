@@ -10,3 +10,7 @@ Artisan::command('inspire', function () {
 
 // Purge quotidienne des comptes jamais vérifiés (OTP abandonné > 24 h).
 Schedule::command('identity:prune-unverified-users')->daily();
+
+// Litiges automatiques : paiement bloqué en attente_confirmation
+// au-delà de payment.dispute_delay_hours (72 h par défaut).
+Schedule::command('payments:open-expired-disputes')->hourly();

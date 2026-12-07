@@ -109,6 +109,202 @@ Ce fichier liste les **interprétations** retenues côté backend et les
     `CreateRequest`/`SubmitOffer` — le lot Moderation y branchera la
     détection de coordonnées.
 
+## Interprétations retenues (LOT 3 — cycle mission, messaging, paiement, modération)
+
+17. **Détection de contacts** (`RegexContactDetector`, module Moderation)
+    - Patterns calqués sur `frontend/src/mocks/handlers.ts` (`detectContact`) :
+      e-mail, ≥8 chiffres, liens `http(s)://`, mots-clés (whatsapp,
+      telegram, hors appli…). Masquage quand score ≥ 2 : texte masqué
+      + `Alert` créée. Utilisée sur `description`/`note` (demandes,
+      offres) **et** sur les messages (`Message`, avant persistance).
+    - `inspect()` retourne un DTO `ContactDetection` (score + motifs),
+    `null` si rien détecté — interface Domain mise à jour en LOT 3.
+
+18. **Machine à états mission complétée** (`MissionStateMachine`)
+    - Transitions câblées : `attribuee → en_cours` (première preuve ou
+      déclaration d'étape), `en_cours → preuve_deposee` (preuve
+      déposée), `preuve_deposee → en_route` (code de remise),
+      `en_route → livree` (code vérifié), `livree → confirmee`
+      (paiement `cloture`), `→ annulee` depuis tout statut non
+      terminal, `→ litige` depuis `livree`/`confirmee`.
+    - `confirmee` exige `payment_state = cloture` : la confirmation
+      client après paiement clôturé. `POST /missions/{id}/review` exige
+      un statut terminal (`confirmee` ou `annulee`).
+
+19. **Code de remise** (`DeliveryCodeService`)
+    - Code 6 caractères alphanum. généré côté intervenant ; consultable
+      par le client ; vérifié par l'intervenant (`delivery-code/verify`)
+      ou saisie par le client selon le mock → **le client saisit le code
+      affiché par l'intervenant** (`submit`) ; le verify sert de contrôle.
+      5 tentatives max → blocage (`attempts`, `locked_at`).
+    - L'incrément des tentatives est **hors transaction** (bug corrigé :
+      un rollback annulait le compteur).
+
+20. **Preuves** (`POST /missions/{id}/proofs`)
+    - Upload image sur disque `private`, nom aléatoire, métadonnées
+      EXIF/GPS supprimées via `ImageSanitizer` (GD). `taken_at` extrait
+      d'EXIF quand disponible, sinon `now()`. `mime` whitelist
+      jpeg/png/webp, 10 Mo max.
+    - Le dépôt d'une preuve passe la mission `en_cours → preuve_deposee`
+      et crée une étape `proof` automatique (comme le mock).
+
+21. **Appel LiveKit** (`POST /missions/{id}/call-token`)
+    - Réservé aux participants (client/intervenant). Génère un access
+      token JWT LiveKit signé en HS256 (`config/livekit.php`,
+      `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`). Sans secrets configurés,
+      réponse 503 explicite — le frontend doit gérer ce cas.
+
+22. **Messages** (`GET|POST /missions/{id}/messages`)
+    - Participants uniquement (403 tiers). Le texte passe par
+    `RegexContactDetector` : si masqué, `masked_text` stocké et `Alert`
+    créée ; la réponse expose `text` masqué + `masked: true`. Pagination
+    `?page=` côté liste (dernier en premier). `mine` = expéditeur = viewer.
+
+23. **Paiements** (`PaymentStateMachine`)
+    - Machine : `initie → sequestre → verse → attente_confirmation →
+      cloture`, + `litige` et `rembourse`/`echec` en branches. Toute
+      transition non prévue → `InvalidPaymentTransitionException` → 409.
+    - `POST /payments` : le **client** initie le séquestre sur une mission
+      `attribuee`/`en_cours`/`preuve_deposee`/`en_route`/`livree`
+      (409 si déjà existant). `confirm` : client, uniquement après
+      `verse` → `attente_confirmation → cloture` + mission `confirmee`.
+    - `receipt` : PDF brut (jamais de chemin), 409 tant que le paiement
+      n'est pas `cloture`.
+    - `dispute` : client ou intervenant sur `verse`/`attente_confirmation`
+      → `litige` + `Dispute` ouverte.
+
+24. **Back-office**
+    - `GET /manager/alerts` (admin/responsable) : alertes modération
+      non résolues, plus récentes d'abord. `GET /manager/disputes` :
+      litiges ouverts ; `POST /manager/disputes/{id}/resolve` exige
+      `decision` ∈ {`pay`,`refund`} et `motive` ≥ 10 caractères.
+    - `GET /manager/users` : recherche par pseudonym (admin/responsable).
+    - `POST /push/subscriptions` : enregistre un endpoint Web Push
+      (endpoint + keys p256dh/auth, token ou utilisateur authentifié).
+
+25. **`payment_state` dans `MissionDetail`** : chaîne
+    (`initie|sequestre|verse|attente_confirmation|cloture|litige|
+    rembourse|echec`), `null` si pas de paiement. `delivery_code` exposé
+    `null` au client (le vrai code n'est jamais renvoyé), `can_deliver`
+    calculé.
+
+## Interprétations retenues (LOT 4A — cœur du paiement)
+
+26. **`POST /api/v1/webhooks/psp` — ABSENT DU CONTRAT OPENAPI**
+    - Le contrat ne documente aucun endpoint webhook (le frontend
+      n'en a pas besoin : c'est un flux serveur↔PSP). La route
+      existe quand même côté backend, publique, authentifiée par
+      `x-psp-signature` (HMAC-SHA256 du corps brut, `hash_equals`)
+      + `x-psp-timestamp` (±5 min) → 401 sinon. `webhook_events`
+      dédoublonne par `event_id` UNIQUE (rejeu → 200 sans effet).
+    - Le simulateur `psp-simulator/` appelle cette URL
+      (`PSP_WEBHOOK_URL`), scénarios `success|failure|delayed|replay`
+      (replay = même `event_id` envoyé deux fois).
+
+27. **Cycle de paiement réel** : `initie → attente_fonds` (appel HTTP
+    `POST {PSP_URL}/charge` depuis `InitiatePayment`) ; le webhook
+    `succeeded` → `sequestre` (+ ledger), `failed` → `echec`. PSP
+    injoignable → `echec` + 502.
+    - Le simulateur acquitte `/charge` (202) **avant** d'appeler le
+      webhook : la notification est asynchrone, comme un vrai PSP.
+      Sans cela, le serveur PHP mono-processus (`artisan serve`)
+      attendait le webhook pendant que le webhook attendait la fin
+      de `/payments` → timeout → faux `echec`. `PHP_CLI_SERVER_WORKERS=4`
+      est aussi posé dans le Dockerfile pour la concurrence.
+
+28. **Deux OTP distincts** : `remise_otp` (client, sequestre → verse)
+    et `reception_otp` (intervenant, attente_confirmation → cloture),
+    avec `remise_confirmed_at` / `reception_confirmed_at`. En démo
+    les deux valent `000000`. `verse → attente_confirmation` est
+    appliqué dans le même appel client (libération effective).
+
+29. **`ledger_entries` append-only** : trigger PostgreSQL
+    `ledger_no_change` (BEFORE UPDATE OR DELETE → exception), écrit
+    à chaque mouvement d'argent (`sequestre`, `versement`, `cloture`,
+    `remboursement`). Trigger créé uniquement sous pgsql (sqlite CI
+    sans triggers → test ignoré).
+
+30. **Litige « non reçu »** : depuis `sequestre` à tout moment ;
+    depuis `attente_confirmation` seulement après
+    `payment.dispute_delay_hours` (défaut 72 h, table `settings`).
+    `payments:open-expired-disputes` (horaire) ouvre le litige +
+    alerte `payment_dispute_auto` pour le back-office.
+
+31. **Throttle paiement** : `throttle:payment` (30/min par
+    utilisateur+IP) sur POST /payments, /confirm, /dispute ;
+    `throttle:payment-webhook` (60/min par IP) sur le webhook public.
+
+32. **Machine à états mission** : `litige` désormais atteignable
+    depuis `attribuee`, `en_cours`, `preuve_deposee`, `en_route`
+    (le CDC ne prévoyait que `en_cours → litige` ; un litige de
+    paiement peut éclater avant la livraison).
+
+## Interprétations retenues (LOT 4B — détection de contacts)
+
+33. **Chaîne de détection** (`app/Modules/Moderation/Domain/Detection/`) :
+    `Normalizer` → `ScoreCalculator` (6 règles : phone, email, link,
+    social, manager_contact, bypass) → `DecisionMaker` → journal.
+    Deux décisions : `masked` (coordonnée partageable → contenu
+    masqué + alerte) et `flagged` (demande de contact responsable /
+    contournement → contenu conservé + alerte humaine).
+
+34. **`detection_events`** : journal de CHAQUE inspection (même
+    propre) — `user_id`, `mission_id`, `source`, `raw_hash` (SHA-256
+    du brut, jamais le texte), `normalized`, `rule_hits`, `score`,
+    `decision`. Table absente du contrat (interne backend).
+
+35. **Fragmentation** : les 5 derniers messages NON masqués du même
+    expéditeur dans la mission sont concaténés au nouveau texte —
+    un numéro coupé (« 90 12 » puis « 34 56 ») est détecté.
+
+36. **Hors chat** : coordonnées dans une description de demande,
+    une note d'offre, un avis ou la ville de profil → **422**
+    (impossible de masquer un titre sans tout perdre). Le chat reste
+    le seul endroit où le contenu est remplacé par l'avertissement.
+
+37. **Récidive** : `detection.recidive_threshold` (3) détections non
+    propres dans `detection.recidive_window_days` (7 j) →
+    `users.status = restricted` + alerte `repeated_detection`.
+    **Aucun endpoint de levée n'existe dans le contrat** : la
+    restriction est posée automatiquement, la décision de lever est
+    manuelle en back-office (base de données) — à documenter si un
+    endpoint `manager/users/{id}/unrestrict` est souhaité.
+
+38. **Corpus de détection** : `tests/Fixtures/detection_corpus.json`
+    (60 messages : 30 à bloquer, 30 légitimes, FR/EN, contexte
+    togolais). Le test unitaire exige rappel ≥ 90 % et précision
+    ≥ 85 % (actuellement 100 % / 100 %) et affiche les messages mal
+    classés. Garde-fous : prix (FCFA/XOF/CFA/francs), dates
+    structurellement valides, n° de commande/facture/suivi,
+    quantités avec unité — jamais bloqués.
+
+39. **Throttle chat** : `throttle:chat` (30 msg/min par
+    utilisateur+IP) sur POST /missions/{id}/messages.
+
+40. **Patterns non issus du mock** : le mock `handlers.ts` est
+    remplacé par une vraie chaîne (normalisation des variantes
+    « watsap », chiffres en lettres, « arobase »/« point »,
+    négations « pas de whatsapp », fenêtre de fragmentation).
+
+41. **Nombres composés français** (correctif post-corpus externe) :
+    `Normalizer` convertit les formes 0-99 (« quatre-vingt-dix-neuf »,
+    « vingt et un », « soixante et onze », « septante-deux »,
+    « nonante-cinq », avec/sans traits d'union) avant le remplacement
+    mot à mot. « cent » et « mille » ne sont PAS convertis : ils
+    cassent la suite de chiffres et protègent les prix en lettres.
+    Le seuil « 8 chiffres minimum » reste assuré par `PhoneRule`
+    après blanchiment des prix/dates/références.
+
+42. **`BypassRule` par familles** : sortie explicite de la
+    plateforme (toutes formes, interrogatives incluses), poursuite
+    sur un canal privé (« en privé », « en direct », « ailleurs »,
+    « par message direct », « dm », « inbox », « mp »), verbe de
+    communication + canal privé, et coordonnée « en deux temps »
+    (exige un mot de contact : « numéro finit par… », « je t'envoie
+    le début après », « la suite plus tard »). Cette dernière famille
+    produit `flagged` (alerte), pas `masked`, tant que le message ne
+    contient pas la coordonnée elle-même.
+
 ## Écarts / questions pour le coéquipier
 
 - **`/auth/me` et `Session.user`** : le schéma `User` impose
@@ -131,3 +327,46 @@ Ce fichier liste les **interprétations** retenues côté backend et les
 - **`POST /manager/users`** (gestion des rôles, admin) : présent au
   contrat mais **aucun schéma de corps de requête** n'est défini.
   À préciser avant implémentation (LOT ultérieur).
+
+- **`POST /missions/{id}/delivery-code/verify`** : le mock vérifie un
+  code saisi par le client ; le contrat ne documente que `submit`.
+  Le backend expose les deux : `submit` (client saisit → mission
+  `livree`) et `verify` (contrôle interne). À confirmer avec le
+  frontend lequel est réellement utilisé.
+
+- **`POST /push/subscriptions`** : le contrat documente l'endpoint
+  mais aucune authentification n'est précisée. Le backend accepte un
+  utilisateur authentifié **ou** un `token` dans le corps
+  (service-worker push sans session). À valider.
+
+- **`call-token` sans LiveKit configuré** : 503 `LiveKit non configuré`
+  si `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` absents — comportement à
+  documenter côté frontend (feature flag).
+
+- **Messages** : le contrat définit `id`, `sender_pseudonym`,
+  `is_mine`, `body`, `masked`, `created_at` — le backend renvoie
+  exactement ces clés (`body` = texte nettoyé ou avertissement si
+  masqué). Pagination `?page=` ajoutée côté backend, absente du
+  contrat — à valider.
+
+- **`POST /payments` : état initial** : la réponse est désormais
+  `attente_fonds` (et non `sequestre`) tant que le webhook PSP
+  n'est pas arrivé — le mock frontend pouvait renvoyer `sequestre`
+  directement. Le frontend doit traiter `attente_fonds` comme un
+  état transitoire (polling ou event temps réel à venir, LOT 4B).
+
+- **`POST /payments/{id}/confirm`** : même endpoint pour les deux
+  confirmations, mais l'OTP attendu dépend du rôle (client →
+  `remise_otp`, intervenant → `reception_otp`). En démo les deux
+  valent `000000` ; en prod ils diffèrent — le frontend doit
+  demander le bon code à la bonne personne.
+
+- **Détection de contacts — sémantique des réponses** :
+  - chat : `masked: true` + `body` = avertissement (comportement
+    inchangé) ; les décisions `flagged` (contact responsable,
+    contournement) laissent le message visible et créent une alerte ;
+  - demande / offre / avis / profil : coordonnées → **422**
+    `Les coordonnées ne sont pas autorisées sur la plateforme.`
+    Le frontend doit afficher cette erreur de validation sur le
+    champ concerné (`details` pour la demande, `note` pour l'offre,
+    `comment` pour l'avis, `city` pour le profil).

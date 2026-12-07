@@ -3,16 +3,9 @@
 use App\Modules\Identity\Domain\Enums\ProviderProfileStatus;
 use App\Modules\Identity\Infrastructure\Models\ProviderProfile;
 use App\Modules\Identity\Infrastructure\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-// PNG 1×1 valide (base64) — évite l'extension GD, absente de l'image Docker.
-const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-
-function fakeImage(string $name = 'piece.png'): UploadedFile
-{
-    return UploadedFile::fake()->createWithContent($name, base64_decode(TINY_PNG));
-}
+// fakeImage() est un helper global défini dans tests/Pest.php.
 
 beforeEach(fn () => Storage::fake('private'));
 

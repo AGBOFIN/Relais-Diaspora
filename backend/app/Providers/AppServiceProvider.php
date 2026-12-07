@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Modules\Identity\Presentation\Http\Middleware\EnsureProviderValidated;
 use App\Modules\Identity\Presentation\Http\Middleware\EnsureRole;
+use App\Modules\Moderation\Application\Actions\ScreenText;
+use App\Modules\Payment\Domain\Policies\PaymentPolicy;
+use App\Modules\Payment\Infrastructure\Models\Payment;
 use App\Modules\Requests\Domain\Policies\MissionPolicy;
 use App\Modules\Requests\Domain\Policies\OfferPolicy;
 use App\Modules\Requests\Domain\Policies\RequestPolicy;
 use App\Modules\Requests\Domain\Services\ContactDetector;
-use App\Modules\Requests\Domain\Services\NoopContactDetector;
 use App\Modules\Requests\Infrastructure\Models\Mission;
 use App\Modules\Requests\Infrastructure\Models\Offer;
 use App\Modules\Requests\Infrastructure\Models\Request as ServiceRequest;
@@ -25,10 +27,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Point d'extension anti-contacts : no-op tant que le module
-        // Moderation n'est pas livré (le contrat de l'interface est déjà
-        // consommé par les actions qui reçoivent du texte utilisateur).
-        $this->app->bind(ContactDetector::class, NoopContactDetector::class);
+        // Détection de contacts (section 04.A) : chaîne complète du
+        // module Moderation — normalisation → règles → score → décision,
+        // journal detection_events, récidive, alertes.
+        $this->app->bind(ContactDetector::class, ScreenText::class);
     }
 
     /**
@@ -65,6 +67,26 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Paiement : limitation par utilisateur sur les écritures
+        // (initiation, confirmations OTP, litiges) — anti double-clic
+        // et anti brute-force OTP. Le webhook PSP a sa propre limite
+        // par IP (endpoint public).
+        RateLimiter::for('payment', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by('payment|'.$request->user()?->id.'|'.$request->ip());
+        });
+
+        RateLimiter::for('payment-webhook', function (Request $request) {
+            return Limit::perMinute(60)->by('psp-wh|'.$request->ip());
+        });
+
+        // Chat : limitation par utilisateur (anti flood de messages et
+        // anti fragmentation abusive pour contourner la détection).
+        RateLimiter::for('chat', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by('chat|'.$request->user()?->id.'|'.$request->ip());
+        });
+
         // Middleware « role:manager,admin » utilisé par les endpoints /manager/*.
         $this->app['router']->aliasMiddleware('role', EnsureRole::class);
 
@@ -77,5 +99,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ServiceRequest::class, RequestPolicy::class);
         Gate::policy(Offer::class, OfferPolicy::class);
         Gate::policy(Mission::class, MissionPolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
     }
 }

@@ -4,8 +4,13 @@ use App\Modules\Identity\Domain\Enums\ProviderProfileStatus;
 use App\Modules\Identity\Infrastructure\Models\ProviderProfile;
 use App\Modules\Identity\Infrastructure\Models\User;
 use App\Modules\Requests\Domain\Enums\RequestType;
+use App\Modules\Requests\Infrastructure\Models\Mission;
+use App\Modules\Requests\Infrastructure\Models\Offer;
 use App\Modules\Requests\Infrastructure\Models\Request;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -189,4 +194,113 @@ function requestPayload(string $type = 'course', array $overrides = []): array
         'deadline_at' => now()->addDays(3)->toISOString(),
         'details' => $details,
     ], $overrides);
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers cycle de vie mission (LOT 3)
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Mission « attribuée » complète : client + provider validé + offre
+ * choisie via l'API réelle. Retourne
+ * [client, clientToken, provider, providerToken, mission].
+ */
+function demoMission(TestCase $test, array $missionOverrides = []): array
+{
+    [$client, $clientToken] = registerAndVerify($test, ['email' => 'mc@demo.test']);
+    [$provider, $providerToken] = validatedProvider($test, [
+        'pseudonym' => 'Kofi', 'email' => 'mp@demo.test',
+    ]);
+
+    $request = publishedRequest($client, [
+        'title' => 'Mission test', 'location' => 'Adresse X',
+    ]);
+    $offer = Offer::create([
+        'request_id' => $request->id, 'provider_id' => $provider->id,
+        'price_xof' => 9000, 'delay_hours' => 5, 'status' => 'proposed',
+    ]);
+
+    withToken($test, $clientToken)
+        ->postJson("/api/v1/requests/{$request->id}/choose-offer", ['offer_id' => $offer->id])
+        ->assertOk();
+
+    $mission = Mission::where('request_id', $request->id)->sole();
+    if ($missionOverrides !== []) {
+        $mission->forceFill($missionOverrides)->save();
+    }
+
+    return [$client, $clientToken, $provider, $providerToken, $mission];
+}
+
+/** PNG 1×1 valide (base64) — évite l'extension GD pour les faux uploads. */
+const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+/** Upload multipart factice (vrai PNG, nom libre). */
+function fakeImage(string $name = 'piece.png'): UploadedFile
+{
+    return UploadedFile::fake()
+        ->createWithContent($name, base64_decode(TINY_PNG));
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers paiement (LOT 4A)
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Simule un webhook PSP signé : HMAC-SHA256 du corps + horodatage.
+ * $signature permet d'envoyer une signature volontairement invalide.
+ */
+function pspWebhook(
+    TestCase $test,
+    array $event,
+    ?string $signature = null,
+    ?int $timestamp = null,
+): TestResponse {
+    $body = json_encode($event);
+    $ts = $timestamp ?? now()->getTimestampMs();
+    $sig = $signature ?? hash_hmac(
+        'sha256',
+        $body,
+        (string) config('services.psp.webhook_secret'),
+    );
+
+    return $test->call('POST', '/api/v1/webhooks/psp', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_PSP_SIGNATURE' => $sig,
+        'HTTP_X_PSP_TIMESTAMP' => (string) $ts,
+    ], $body);
+}
+
+/**
+ * Fait passer un paiement de `attente_fonds` à `sequestre` via un
+ * webhook PSP « succeeded » (chemin réel, signature valide).
+ */
+function escrowPayment(TestCase $test, string $paymentId): void
+{
+    pspWebhook($test, [
+        'id' => 'evt-'.Str::random(12),
+        'payment_id' => $paymentId,
+        'status' => 'succeeded',
+    ])->assertOk()->assertJsonPath('status', 'processed');
+}
+
+/**
+ * Cycle complet jusqu'au séquestre : POST /payments (PSP mocké par
+ * Http::fake) puis webhook de succès. Retourne l'id du paiement.
+ */
+function escrowedPayment(TestCase $test, string $clientToken, string $missionId): string
+{
+    $paymentId = withToken($test, $clientToken)
+        ->withHeader('Idempotency-Key', 'escrow-'.Str::random(10))
+        ->postJson('/api/v1/payments', ['mission_id' => $missionId])
+        ->assertCreated()
+        ->json('id');
+
+    escrowPayment($test, $paymentId);
+
+    return $paymentId;
 }

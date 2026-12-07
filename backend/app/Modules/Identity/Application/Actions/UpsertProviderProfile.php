@@ -5,10 +5,12 @@ namespace App\Modules\Identity\Application\Actions;
 use App\Modules\Identity\Domain\Enums\ProviderProfileStatus;
 use App\Modules\Identity\Infrastructure\Models\ProviderProfile;
 use App\Modules\Identity\Infrastructure\Models\User;
+use App\Modules\Requests\Domain\Services\ContactDetector;
 use App\Shared\Support\ImageSanitizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Déclare (ou met à jour) le profil intervenant d'un utilisateur.
@@ -17,11 +19,27 @@ use Illuminate\Support\Str;
  */
 class UpsertProviderProfile
 {
+    public function __construct(
+        private readonly ContactDetector $contactDetector,
+    ) {}
+
     /**
      * @param  array{kind: string, city?: ?string}  $data
      */
     public function execute(User $user, array $data, UploadedFile $fictiveDoc): ProviderProfile
     {
+        // `city` est le seul texte libre du profil : coordonnées → 422,
+        // signal faible → conservé + alerte responsable.
+        if (isset($data['city']) && is_string($data['city']) && trim($data['city']) !== '') {
+            $detection = $this->contactDetector->inspect($user, null, $data['city'], 'profile');
+
+            if ($detection->blocked) {
+                throw ValidationException::withMessages([
+                    'city' => ['Les coordonnées ne sont pas autorisées sur la plateforme.'],
+                ]);
+            }
+        }
+
         // Stockage PRIVÉ (disque local, hors webroot) : jamais d'URL publique.
         // Nom aléatoire + contenu ré-encodé pour supprimer les métadonnées EXIF.
         $extension = $this->extensionFor($fictiveDoc);
