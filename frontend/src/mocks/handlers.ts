@@ -1171,8 +1171,12 @@ export const handlers = [
       reason: body.reason,
       opened_by_pseudonym: user.pseudonym,
       state: 'open',
+      previous_status: disputeMission?.status ?? null,
       created_at: new Date().toISOString(),
     });
+    if (disputeMission && !['confirmee', 'annulee', 'litige'].includes(disputeMission.status)) {
+      disputeMission.status = 'litige';
+    }
     for (const staff of db.users.values()) {
       if (staff.role === 'manager' || staff.role === 'admin') {
         notify(
@@ -1300,6 +1304,42 @@ export const handlers = [
     dispute.motive = body.motive;
     const payment = db.payments.get(dispute.payment_id);
     if (payment) payment.state = body.decision === 'pay' ? 'cloture' : 'rembourse';
+
+    // La mission ressort du litige : clôturée si tout est payé, sinon
+    // retour à son statut antérieur ; remboursée → annulée.
+    const m = db.missions.get(dispute.mission_id);
+    if (m) {
+      if (body.decision === 'pay') {
+        const allCloture = [...db.payments.values()]
+          .filter((p) => p.mission_id === m.id)
+          .every((p) => p.state === 'cloture');
+        const prev = dispute.previous_status ?? (m.status === 'litige' ? 'livree' : m.status);
+        // « confirmee » n'a de sens qu'après livraison ; sinon on restaure.
+        m.status = allCloture && prev === 'livree' ? 'confirmee' : (prev as MissionStatus);
+      } else {
+        m.status = 'annulee';
+      }
+      const amount = payment?.amount_xof ?? dispute.amount_xof;
+      const formatted = amount.toLocaleString('fr-FR');
+      notify(
+        m.client_id,
+        'dispute',
+        'Litige tranché',
+        body.decision === 'pay'
+          ? `Le litige sur « ${m.title} » est tranché : ${formatted} FCFA versés à l'intervenant.`
+          : `Le litige sur « ${m.title} » est tranché : ${formatted} FCFA remboursés.`,
+        `/missions/${m.id}`,
+      );
+      notify(
+        m.provider_id,
+        'dispute',
+        'Litige tranché',
+        body.decision === 'pay'
+          ? `Le litige sur « ${m.title} » est tranché en votre faveur : ${formatted} FCFA versés.`
+          : `Le litige sur « ${m.title} » est tranché : le client a été remboursé de ${formatted} FCFA.`,
+        `/missions/${m.id}`,
+      );
+    }
     return json({ message: 'Litige tranché.' });
   }),
 

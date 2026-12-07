@@ -232,6 +232,7 @@ export interface Dispute {
   state: 'open' | 'resolved';
   decision?: 'pay' | 'refund' | null;
   motive?: string | null;
+  previous_status?: string | null;
   created_at: string;
 }
 

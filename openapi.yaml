@@ -1172,6 +1172,7 @@ components:
         state: { type: string, enum: [open, resolved] }
         decision: { type: string, nullable: true, enum: [pay, refund] }
         motive: { type: string, nullable: true }
+        previous_status: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
 
     AppNotification:

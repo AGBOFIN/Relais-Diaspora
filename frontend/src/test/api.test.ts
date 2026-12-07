@@ -185,12 +185,23 @@ describe('API simulée (MSW)', () => {
     await loginAs('responsable@demo.test');
     const alerts = await api<{ data: unknown[] }>(`/manager/alerts`);
     expect(alerts.data.length).toBeGreaterThan(0);
-    const disputes = await api<{ data: { id: string }[] }>(`/manager/disputes`);
+    const disputes = await api<{ data: { id: string; mission_id: string }[] }>(`/manager/disputes`);
     expect(disputes.data.length).toBeGreaterThan(0);
-    await api(`/manager/disputes/${disputes.data[0]!.id}/resolve`, {
+    const dispute = disputes.data[0]!;
+    await api(`/manager/disputes/${dispute.id}/resolve`, {
       method: 'POST',
       body: { decision: 'pay', motive: 'Preuves suffisantes pour le versement.' },
     });
+
+    // La mission sort du litige (retour à son statut antérieur, la mission
+    // n'avait pas été livrée) et les deux parties sont notifiées.
+    const mission = await api<{ status: string }>(`/missions/${dispute.mission_id}`);
+    expect(mission.status).toBe('en_cours');
+    await loginAs('client@demo.test');
+    const notifs = await api<{ data: { type: string; title: string }[] }>(`/notifications`);
+    expect(notifs.data.some((n) => n.type === 'dispute' && n.title === 'Litige tranché')).toBe(
+      true,
+    );
   });
 
   it('supervision : indicateurs + journal de détection, refusé au client', async () => {
