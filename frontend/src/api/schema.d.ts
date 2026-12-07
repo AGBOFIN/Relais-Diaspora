@@ -2427,6 +2427,7 @@ export interface components {
       /** @enum {string|null} */
       decision?: 'pay' | 'refund' | null;
       motive?: string | null;
+      previous_status?: string | null;
       /** Format: date-time */
       created_at?: string;
     };

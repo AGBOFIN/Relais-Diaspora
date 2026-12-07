@@ -490,6 +490,7 @@ function seed(): void {
     reason: 'Le reçu ne correspond pas à la commande.',
     opened_by_pseudonym: 'Afi',
     state: 'open',
+    previous_status: 'en_cours',
     created_at: iso(-20),
   });
 
