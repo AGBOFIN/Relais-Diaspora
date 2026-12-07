@@ -1,34 +1,31 @@
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      // 'prompt' : nouvelle version → toast utilisateur (UpdatePrompt),
-      // jamais de rechargement silencieux en pleine saisie.
-      registerType: 'prompt',
-      // L'enregistrement est fait manuellement via virtual:pwa-register
-      // dans src/components/UpdatePrompt.tsx.
-      injectRegister: false,
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
         name: 'Relais Diaspora',
         short_name: 'Relais',
-        description: 'Commandez et payez à distance des services au pays.',
+        description:
+          'Commandez, suivez et payez à distance des courses et services au pays, sans jamais échanger de contacts.',
         lang: 'fr',
-        theme_color: '#0f172a',
-        background_color: '#ffffff',
-        display: 'standalone',
         start_url: '/',
-        scope: '/',
+        display: 'standalone',
+        background_color: '#FAF8F2',
+        theme_color: '#0B5D4B',
         icons: [
-          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           {
-            src: '/pwa-maskable-512.png',
+            src: 'icons/icon-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -36,58 +33,39 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Navigation : page hors connexion si le réseau échoue.
         navigateFallback: '/index.html',
-        // Mode prompt : le SW attend le clic utilisateur ; le listener
-        // SKIP_WAITING vit dans public/pwa-skip-waiting.js.
-        importScripts: ['/pwa-skip-waiting.js'],
+        navigateFallbackDenylist: [/^\/api\//],
+        // Événements Web Push (push / notificationclick) dans le SW.
+        importScripts: ['push-sw.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         runtimeCaching: [
-          // --- JAMAIS de cache : authentification, OTP, paiements,
-          // messages, preuves, code de remise, appel, avis, uploads.
-          // (Workbox n'intercepte que les GET ; ces règles couvrent
-          // aussi les GET sensibles comme delivery-code et proofs.)
           {
-            urlPattern: /\/api\/v1\/(auth|payments|push|webhooks)(\/|$)/,
+            // Les réponses API ne sont jamais mises en cache HTTP :
+            // la persistance hors ligne passe par IndexedDB (idb).
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkOnly',
-          },
-          {
-            urlPattern: /\/api\/v1\/missions\/[^/]+\/(messages|proofs|steps|delivery-code|call-token|review)(\/|$|\?)/,
-            handler: 'NetworkOnly',
-          },
-          // --- GET métier : NetworkFirst avec repli cache (3 s).
-          // missions (liste + détail), requests, offers.
-          {
-            urlPattern: /\/api\/v1\/(missions|requests)(\/|$|\?)/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-get-v1',
-              networkTimeoutSeconds: 3,
-              expiration: { maxEntries: 50, maxAgeSeconds: 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
           },
         ],
       },
     }),
   ],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   server: {
-    host: true,
     port: 5173,
     proxy: {
-      // /api/* → backend Laravel. Cible : WAF local par défaut
-      // (API_PROXY_TARGET), surchargeable sans toucher au code.
-      '/api': {
-        target: process.env.API_PROXY_TARGET ?? 'http://localhost:18080',
-        changeOrigin: true,
-      },
+      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      '/app': { target: 'http://localhost:8080', ws: true, changeOrigin: true },
     },
   },
+  build: { sourcemap: true },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
-    setupFiles: ['./tests/setup.ts'],
-    coverage: {
-      provider: 'v8',
-      include: ['src/**'],
-    },
+    globals: true,
+    setupFiles: ['./src/test/setup.ts'],
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+    css: false,
   },
-})
+});

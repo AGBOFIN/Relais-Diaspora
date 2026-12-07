@@ -1,6 +1,15 @@
-// Worker MSW pour le navigateur : démarré uniquement quand
-// VITE_USE_MOCKS=true (voir main.tsx). Jamais en production réelle.
-import { setupWorker } from 'msw/browser'
-import { handlers } from './handlers'
+// Démarre MSW dans le navigateur (activé via VITE_USE_MSW=true).
+import { setupWorker } from 'msw/browser';
+import { handlers } from './handlers';
 
-export const worker = setupWorker(...handlers)
+export const worker = setupWorker(...handlers);
+
+export async function startMocks(): Promise<void> {
+  // MSW actif par défaut en dev ; VITE_USE_MSW=false pour viser la vraie API.
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MSW !== 'false') {
+    await worker.start({
+      onUnhandledRequest: 'bypass',
+      serviceWorker: { url: '/mockServiceWorker.js' },
+    });
+  }
+}

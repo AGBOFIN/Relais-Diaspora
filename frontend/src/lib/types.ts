@@ -1,70 +1,73 @@
-// Types du contrat API v1 (openapi.yaml) — alias frontend.
-// Le backend fait foi ; les écarts connus sont dans docs/ecarts-contrat.md.
+// Types domaine alignés sur openapi.yaml (src/api/schema.d.ts généré par openapi-typescript).
 
-export type Role = 'client' | 'provider' | 'manager' | 'admin'
+export type Role = 'client' | 'provider' | 'manager' | 'admin';
+export type UserStatus = 'pending' | 'active' | 'restricted';
 
-// Statuts compte : pending (OTP ou validation profil), active,
-// restricted (récidive détection contacts — LOT 4B), rejected.
-export type UserStatus = 'pending' | 'active' | 'restricted' | 'rejected'
-
-/** Schéma `User` du contrat : 6 clés, additionalProperties false. */
 export interface User {
-  id: string
-  pseudonym: string
-  role: Role
-  status: UserStatus
-  avatar_url: string | null
-  rating_avg: number | null
+  id: string;
+  pseudonym: string;
+  role: Role;
+  status: UserStatus;
+  avatar_url?: string | null;
+  rating_avg?: number | null;
 }
 
-export type RequestType = 'course' | 'service' | 'maison' | 'construction'
-export type RequestStatus = 'published' | 'attributed' | 'in_progress' | 'closed' | 'cancelled'
+export type RequestType = 'course' | 'service' | 'maison' | 'construction';
+export type RequestStatus =
+  | 'published'
+  | 'attributed'
+  | 'in_progress'
+  | 'proof_deposited'
+  | 'on_the_way'
+  | 'delivered'
+  | 'confirmed'
+  | 'cancelled'
+  | 'disputed';
 
 export interface RequestItem {
-  label: string
-  quantity: number
+  label: string;
+  quantity: number;
 }
 
-/** Corps de `details` variable selon `type` (course/service/maison/construction). */
 export interface RequestDetails {
-  items?: RequestItem[]
-  receipt_required?: boolean
-  category?: string
-  appointment_at?: string | null
-  report_expected?: boolean
-  period_start?: string | null
-  period_end?: string | null
-  tasks?: string[]
-  report_with_photos?: boolean
-  milestones?: { label: string; amount_xof: number }[]
-  photos_dated?: boolean
+  items?: RequestItem[];
+  receipt_required?: boolean;
+  category?: string;
+  appointment_at?: string;
+  report_expected?: boolean;
+  period_start?: string;
+  period_end?: string;
+  tasks?: string[];
+  report_with_photos?: boolean;
+  milestones?: { label: string; amount_xof: number }[];
+  photos_dated?: boolean;
+  [key: string]: unknown;
 }
 
 export interface Request {
-  id: string
-  type: RequestType
-  title: string
-  description: string | null
-  budget_cap_xof: number | null
-  location: string | null
-  deadline_at: string | null
-  status: RequestStatus
-  details: RequestDetails
-  client_pseudonym: string
-  created_at: string
+  id: string;
+  type: RequestType;
+  title: string;
+  description?: string | null;
+  budget_cap_xof?: number | null;
+  location?: string | null;
+  deadline_at?: string | null;
+  status: RequestStatus;
+  details?: RequestDetails;
+  client_pseudonym: string;
+  created_at: string;
 }
 
-export type OfferStatus = 'proposed' | 'chosen' | 'rejected'
-
 export interface Offer {
-  id: string
-  request_id: string
-  provider_pseudonym: string
-  provider_rating: number | null
-  price_xof: number
-  delay_hours: number
-  status: OfferStatus
-  created_at: string
+  id: string;
+  request_id: string;
+  provider_pseudonym: string;
+  provider_rating?: number | null;
+  price_xof: number;
+  delay_hours: number;
+  note?: string | null;
+  status: 'proposed' | 'chosen' | 'rejected' | 'withdrawn';
+  created_at: string;
 }
 
 export type MissionStatus =
@@ -75,7 +78,55 @@ export type MissionStatus =
   | 'livree'
   | 'confirmee'
   | 'annulee'
-  | 'litige'
+  | 'litige';
+
+export interface Proof {
+  id: string;
+  url: string;
+  mime: string;
+  size: number;
+  taken_at: string;
+  note?: string | null;
+}
+
+export interface MissionStep {
+  id: string;
+  kind: string;
+  note?: string | null;
+  proof?: Proof | null;
+  created_at: string;
+}
+
+export interface Mission {
+  id: string;
+  request_id: string;
+  status: MissionStatus;
+  title: string;
+  type: RequestType;
+  price_xof?: number | null;
+  counterparty_pseudonym: string;
+  my_role: 'client' | 'provider';
+  address?: string | null;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  author_pseudonym: string;
+  created_at: string;
+}
+
+export interface MissionDetail extends Mission {
+  steps: MissionStep[];
+  proofs: Proof[];
+  payment_state?: PaymentState | null;
+  review?: Review | null;
+  milestones?: { label: string; amount_xof: number }[] | null;
+  request?: Request | null;
+  report?: { body: string; created_at: string } | null;
+}
 
 export type PaymentState =
   | 'initie'
@@ -85,131 +136,126 @@ export type PaymentState =
   | 'attente_confirmation'
   | 'cloture'
   | 'litige'
-  | 'rembourse'
   | 'echec'
+  | 'rembourse';
 
-export interface MissionStep {
-  id: string
-  kind: string
-  note: string | null
-  proof: Proof | null
-  created_at: string
-}
-
-export interface Proof {
-  id: string
-  url: string
-  mime: string
-  size: number
-  taken_at: string
-  note: string | null
-}
-
-export interface Mission {
-  id: string
-  request_id: string
-  status: MissionStatus
-  title: string
-  type: RequestType
-  price_xof: number | null
-  counterparty_pseudonym: string
-  my_role: 'client' | 'provider'
-  address: string | null
-  created_at: string
-}
-
-/** `MissionDetail` : mission + frise, preuves, paiement.
- *  Le code de remise n'y figure PAS (écarts §25) : le client le
- *  récupère via GET /missions/{id}/delivery-code → DeliveryCode,
- *  l'intervenant le vérifie via POST …/delivery-code/verify. */
-export interface MissionDetail extends Mission {
-  steps: MissionStep[]
-  proofs: Proof[]
-  /** État du paiement courant, null si aucun (écarts §25). */
-  payment_state: PaymentState | null
-}
-
-/** Réponse de GET /missions/{id}/delivery-code (client uniquement). */
-export interface DeliveryCode {
-  code: string
-  expires_at: string
+export interface Payment {
+  id: string;
+  mission_id: string;
+  amount_xof: number;
+  milestone_index?: number | null;
+  milestone_label?: string | null;
+  state: PaymentState;
+  reference?: string | null;
+  created_at: string;
+  timeline?: { state: string; at: string }[];
 }
 
 export interface Message {
-  id: string
-  sender_pseudonym: string
-  is_mine: boolean
-  /** Texte nettoyé, ou l'avertissement si `masked` (LOT 4B). */
-  body: string
-  masked: boolean
-  created_at: string
+  id: string;
+  sender_pseudonym: string;
+  is_mine: boolean;
+  body: string;
+  masked: boolean;
+  created_at: string;
 }
 
-export interface PaymentTimelineEntry {
-  state: PaymentState
-  at: string
+export interface CallToken {
+  token: string;
+  url: string;
+  room: string;
+  identity: string;
+  expires_at: string;
 }
 
-export interface Payment {
-  id: string
-  mission_id?: string
-  amount_xof: number
-  state: PaymentState
-  reference: string
-  created_at: string
-  timeline: PaymentTimelineEntry[]
-}
-
-export type ProviderKind = 'livreur' | 'prestataire' | 'gardien'
-export type ProviderProfileStatus = 'pending' | 'validated' | 'rejected'
+export type ProviderKind = 'livreur' | 'prestataire' | 'gardien';
+export type ProviderStatus = 'pending' | 'validated' | 'rejected';
 
 export interface ProviderProfile {
-  id: string
-  user_pseudonym?: string
-  kind: ProviderKind
-  status: ProviderProfileStatus
-  created_at: string
+  id: string;
+  user_pseudonym: string;
+  kind: ProviderKind;
+  status: ProviderStatus;
+  validated_at?: string | null;
+  rating_avg?: number | null;
+  created_at: string;
 }
 
 export interface Alert {
-  id: string
-  user_pseudonym: string
-  mission_id?: string | null
-  kind: string
-  score: number
-  decision: 'masked' | 'flagged' | 'blocked'
-  status: 'open' | 'resolved'
-  created_at: string
+  id: string;
+  user_pseudonym: string;
+  mission_id?: string | null;
+  kind: 'masked_message' | 'blocked_message' | 'repeated_detection';
+  score: number;
+  decision: string;
+  status: 'open' | 'handled';
+  created_at: string;
+}
+
+export interface DetectionEvent {
+  id: string;
+  user_pseudonym: string;
+  mission_id?: string | null;
+  normalized: string;
+  rule_hits: string[];
+  score: number;
+  decision: 'masked' | 'blocked';
+  created_at: string;
+}
+
+export interface SupervisionStats {
+  users_total: number;
+  users_active: number;
+  users_restricted: number;
+  requests_open: number;
+  missions_active: number;
+  payments_sequestre_xof: number;
+  payments_cloture_xof: number;
+  alerts_open: number;
+  disputes_open: number;
+  detections_7d: number;
+}
+
+export interface Supervision {
+  stats: SupervisionStats;
+  detections: DetectionEvent[];
+  risky_users: { user_pseudonym: string; detections: number; last_score: number }[];
 }
 
 export interface Dispute {
-  id: string
-  payment_id: string
-  mission_id: string
-  amount_xof: number
-  reason: string
-  opened_by_pseudonym: string
-  state: 'open' | 'resolved'
-  decision?: 'pay' | 'refund'
-  motive?: string
-  created_at: string
+  id: string;
+  payment_id: string;
+  mission_id: string;
+  amount_xof: number;
+  reason: string;
+  opened_by_pseudonym: string;
+  state: 'open' | 'resolved';
+  decision?: 'pay' | 'refund' | null;
+  motive?: string | null;
+  previous_status?: string | null;
+  created_at: string;
 }
 
-// ---------- Auth ----------
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link?: string | null;
+  read_at?: string | null;
+  created_at: string;
+}
 
-/** Réponse de POST /auth/login et /auth/register (201) et /otp/resend. */
 export interface AuthChallenge {
-  challenge_id: string
-  otp_sent_to_hint: string
-  expires_in: number
-  attempts_left: number
-  /** Présent uniquement en local/demo/testing — jamais en prod. */
-  simulated_code?: string
+  challenge_id: string;
+  otp_sent_to_hint: string;
+  expires_in: number;
+  attempts_left: number;
+  simulated_code?: string;
 }
 
-/** Réponse de POST /auth/otp/verify et GET /auth/me (objet User nu). */
 export interface Session {
-  token: string
-  token_type: 'Bearer'
-  user: User
+  token: string;
+  token_type: 'Bearer';
+  user: User;
 }
