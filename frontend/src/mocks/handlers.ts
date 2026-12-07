@@ -1,0 +1,876 @@
+// Handlers MSW : simulent toute l'API v1 sans back-end.
+// Règles métier reproduites : OTP 000000, masquage des contacts,
+// machine à états paiement, code de remise à usage unique, idempotence.
+import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { db, resetDb, type StoredUser } from './db';
+import type {
+  Message,
+  MissionStatus,
+  Offer,
+  Payment,
+  Request as ApiRequest,
+} from '../lib/types';
+
+const API = '/api/v1';
+const OTP_CODE = '000000';
+
+// ---------- Helpers ----------
+function uuid(): string {
+  return crypto.randomUUID();
+}
+
+function userFromRequest(request: Request): StoredUser | null {
+  const auth = request.headers.get('Authorization');
+  const token = auth?.replace('Bearer ', '');
+  const userId = token ? db.tokens.get(token) : undefined;
+  return userId ? (db.users.get(userId) ?? null) : null;
+}
+
+function publicUser(u: StoredUser) {
+  // Règle n°1 : jamais email ni téléphone exposés.
+  // Contrat : User = 6 clés exactement (avatar_url/rating_avg ajoutés
+  // à la maquette, cf. docs/ecarts-contrat.md).
+  return {
+    id: u.id,
+    pseudonym: u.pseudonym,
+    role: u.role,
+    status: u.status,
+    avatar_url: null,
+    rating_avg: null,
+  };
+}
+
+function json(data: JsonBodyType, status = 200) {
+  return HttpResponse.json(data, { status });
+}
+
+function forbidden(msg = 'Action non autorisée pour ce rôle.') {
+  return json({ message: msg }, 403);
+}
+
+function validation(errors: Record<string, string[]>) {
+  return json({ message: 'Les données envoyées sont invalides.', errors }, 422);
+}
+
+// Détection de contacts : e-mail, ≥8 chiffres, liens, mots-clés.
+const CONTACT_PATTERNS: { re: RegExp; label: string }[] = [
+  { re: /[\w.+-]+@[\w-]+\.[\w.]+/, label: 'e-mail' },
+  { re: /https?:\/\/|www\./i, label: 'lien' },
+  { re: /(\+|00)?\d[\d\s.-]{7,}\d/, label: 'numéro de téléphone' },
+  { re: /whats\s?app|telegram|facebook|instagram|signal/i, label: 'application de contact' },
+  { re: /hors de (l'|la |le )?(appli|application|plateforme|site)/i, label: 'contournement' },
+  { re: /en (dehors|hors) (de |d'|la )?(l'appli|la plateforme|le site)/i, label: 'contournement' },
+];
+
+export function detectContact(body: string): { blocked: boolean; score: number } {
+  let score = 0;
+  for (const { re } of CONTACT_PATTERNS) {
+    if (re.test(body)) score += 2;
+  }
+  // Toute coordonnée détectée suffit à masquer le message (démo).
+  return { blocked: score >= 2, score };
+}
+
+const MASK_WARNING = 'Les coordonnées ne sont pas autorisées sur la plateforme';
+
+function missionStep(kind: string, note: string | null, createdAt: string) {
+  return { id: uuid(), kind, note, proof: null, created_at: createdAt };
+}
+
+// ---------- Handlers ----------
+export const handlers = [
+  // ===== AUTH =====
+  http.post(`${API}/auth/register`, async ({ request }) => {
+    const body = (await request.json()) as {
+      pseudonym: string;
+      email: string;
+      password: string;
+      password_confirmation?: string;
+      consent?: boolean;
+      role_hint?: string;
+    };
+    const errors: Record<string, string[]> = {};
+    if (!body.pseudonym || body.pseudonym.length < 3) errors.pseudonym = ['3 caractères minimum.'];
+    if (!body.email?.includes('@')) errors.email = ['E-mail invalide.'];
+    if ((body.password ?? '').length < 8) errors.password = ['8 caractères minimum.'];
+    if (body.password !== body.password_confirmation)
+      errors.password_confirmation = ['Les mots de passe diffèrent.'];
+    if (body.consent !== true) errors.consent = ["Vous devez accepter la politique d'utilisation."];
+    if (Object.keys(errors).length) return validation(errors);
+
+    const challengeId = uuid();
+    db.challenges.set(challengeId, {
+      id: challengeId,
+      email: body.email,
+      code: OTP_CODE,
+      attempts_left: 5,
+      expires_at: Date.now() + 10 * 60_000,
+    });
+    return json(
+      {
+        challenge_id: challengeId,
+        otp_sent_to_hint: body.email.replace(/^(.{1}).*(@.*)$/, '$1***$2'),
+        expires_in: 600,
+        attempts_left: 5,
+        simulated_code: OTP_CODE,
+      },
+      201,
+    );
+  }),
+
+  http.post(`${API}/auth/login`, async ({ request }) => {
+    const body = (await request.json()) as { email: string; password: string };
+    const user = [...db.users.values()].find(
+      (u) => u.email === body.email && u.password === body.password,
+    );
+    if (!user) return json({ message: 'Identifiants invalides.' }, 401);
+
+    const challengeId = uuid();
+    db.challenges.set(challengeId, {
+      id: challengeId,
+      email: body.email,
+      code: OTP_CODE,
+      attempts_left: 5,
+      expires_at: Date.now() + 10 * 60_000,
+    });
+    return json({
+      challenge_id: challengeId,
+      otp_sent_to_hint: body.email.replace(/^(.{1}).*(@.*)$/, '$1***$2'),
+      expires_in: 600,
+      attempts_left: 5,
+      simulated_code: OTP_CODE,
+    });
+  }),
+
+  http.post(`${API}/auth/otp/verify`, async ({ request }) => {
+    const body = (await request.json()) as { challenge_id: string; code: string };
+    const challenge = db.challenges.get(body.challenge_id);
+    if (!challenge || challenge.expires_at < Date.now()) {
+      return json({ message: 'Code expiré, demandez un nouveau code.' }, 401);
+    }
+    if (challenge.attempts_left <= 0) {
+      return json({ message: 'Trop de tentatives. Connectez-vous à nouveau.' }, 422);
+    }
+    if (body.code !== challenge.code) {
+      challenge.attempts_left -= 1;
+      return json({ message: 'Code incorrect.', attempts_left: challenge.attempts_left }, 401);
+    }
+
+    db.challenges.delete(body.challenge_id);
+    // Retrouver l'utilisateur par e-mail (login) ou créer au register.
+    let user = [...db.users.values()].find((u) => u.email === challenge.email);
+    if (!user) {
+      const id = uuid();
+      user = {
+        id,
+        pseudonym: `User-${id.slice(0, 4)}`,
+        email: challenge.email,
+        password: '',
+        role: 'client',
+        status: 'active',
+        avatar_url: null,
+        rating_avg: null,
+      };
+      db.users.set(id, user);
+    }
+    const token = `demo-token-${user.id}`;
+    db.tokens.set(token, user.id);
+    return json({ token, token_type: 'Bearer', user: publicUser(user) });
+  }),
+
+  http.post(`${API}/auth/otp/resend`, async ({ request }) => {
+    const body = (await request.json()) as { challenge_id: string };
+    const challenge = db.challenges.get(body.challenge_id);
+    if (!challenge) return json({ message: 'Défi introuvable.' }, 404);
+    return json({
+      challenge_id: challenge.id,
+      otp_sent_to_hint: challenge.email.replace(/^(.{1}).*(@.*)$/, '$1***$2'),
+      expires_in: 600,
+      attempts_left: challenge.attempts_left,
+      simulated_code: OTP_CODE,
+    });
+  }),
+
+  http.post(`${API}/auth/logout`, ({ request }) => {
+    const auth = request.headers.get('Authorization');
+    if (auth) db.tokens.delete(auth.replace('Bearer ', ''));
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${API}/auth/me`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    return json(publicUser(user));
+  }),
+
+  // ===== REQUESTS =====
+  http.get(`${API}/requests`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const url = new URL(request.url);
+    const type = url.searchParams.get('type');
+    const mine = url.searchParams.get('mine') === 'true';
+    let list = [...db.requests.values()];
+    if (type) list = list.filter((r) => r.type === type);
+    if (mine || user.role === 'client') list = list.filter((r) => r.client_id === user.id);
+    else if (user.role === 'provider') list = list.filter((r) => r.status === 'published');
+    return json({ data: list });
+  }),
+
+  http.post(`${API}/requests`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.role !== 'client') return forbidden('Seul un client peut publier une demande.');
+    const body = (await request.json()) as Record<string, unknown>;
+    const errors: Record<string, string[]> = {};
+    if (!body.type) errors.type = ['Type requis.'];
+    if (!body.title || String(body.title).length < 3)
+      errors.title = ['Titre de 3 caractères minimum.'];
+    if (Object.keys(errors).length) return validation(errors);
+
+    const requestObj = {
+      id: uuid(),
+      client_id: user.id,
+      type: body.type,
+      title: body.title,
+      description: body.description ?? null,
+      budget_cap_xof: body.budget_cap_xof ?? null,
+      location: body.location ?? null,
+      deadline_at: body.deadline_at ?? null,
+      status: 'published',
+      details: (body.details as object) ?? {},
+      client_pseudonym: user.pseudonym,
+      created_at: new Date().toISOString(),
+    } as unknown as ApiRequest & { client_id: string };
+    db.requests.set(requestObj.id, requestObj);
+    const { client_id: _cid, ...rest } = requestObj;
+    return json(rest, 201);
+  }),
+
+  http.get(`${API}/requests/:id`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const r = db.requests.get(String(params.id));
+    if (!r) return json({ message: 'Demande introuvable.' }, 404);
+    const { client_id: _cid, ...rest } = r;
+    return json(rest);
+  }),
+
+  http.get(`${API}/requests/:id/offers`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const offers = db.offers.filter((o) => o.request_id === params.id);
+    return json({ data: offers });
+  }),
+
+  http.post(`${API}/requests/:id/offers`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    if (user.role !== 'provider') return forbidden('Rôle intervenant requis.');
+    const profile = [...db.providerProfiles.values()].find(
+      (p) => p.user_id === user.id && p.status === 'validated',
+    );
+    if (!profile) return forbidden('Profil intervenant non validé.');
+
+    const body = (await request.json()) as { price_xof: number; delay_hours: number };
+    if (!body.price_xof || body.price_xof <= 0)
+      return validation({ price_xof: ['Prix strictement positif requis (FCFA).'] });
+    if (!body.delay_hours || body.delay_hours <= 0)
+      return validation({ delay_hours: ['Délai en heures requis.'] });
+
+    const existing = db.offers.find(
+      (o) => o.request_id === params.id && o.provider_pseudonym === user.pseudonym,
+    );
+    if (existing) return json({ message: 'Vous avez déjà proposé une offre.' }, 409);
+
+    const offer: Offer = {
+      id: uuid(),
+      request_id: String(params.id),
+      provider_pseudonym: user.pseudonym,
+      provider_rating: 4.5,
+      price_xof: body.price_xof,
+      delay_hours: body.delay_hours,
+      status: 'proposed',
+      created_at: new Date().toISOString(),
+    };
+    db.offers.push(offer);
+    return json(offer, 201);
+  }),
+
+  http.post(`${API}/requests/:id/choose-offer`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const r = db.requests.get(String(params.id));
+    if (!r) return json({ message: 'Demande introuvable.' }, 404);
+    if (r.client_id !== user.id) return forbidden('Seul le client peut choisir une offre.');
+
+    const body = (await request.json()) as { offer_id: string };
+    const offer = db.offers.find((o) => o.id === body.offer_id);
+    if (!offer || offer.request_id !== params.id)
+      return json({ message: 'Offre introuvable.' }, 404);
+
+    // Idempotence : si une mission existe déjà pour cette demande, on la renvoie.
+    const existing = [...db.missions.values()].find((m) => m.request_id === params.id);
+    if (existing) return json(existing);
+
+    offer.status = 'chosen';
+    db.offers.forEach((o) => {
+      if (o.request_id === params.id && o.id !== offer.id) o.status = 'rejected';
+    });
+    r.status = 'attributed';
+
+    // Trouver le provider par pseudonyme.
+    const provider = [...db.users.values()].find((u) => u.pseudonym === offer.provider_pseudonym);
+    const mission = {
+      id: uuid(),
+      request_id: r.id,
+      client_id: user.id,
+      provider_id: provider?.id ?? '',
+      status: 'attribuee' as MissionStatus,
+      title: r.title,
+      type: r.type,
+      price_xof: offer.price_xof,
+      counterparty_pseudonym: offer.provider_pseudonym,
+      my_role: 'client' as const,
+      address: r.type === 'maison' ? 'Adresse révélée après choix (exemple)' : null,
+      request: r,
+      steps: [
+        missionStep('published', 'Demande publiée', r.created_at),
+        missionStep(
+          'attributed',
+          `Offre de ${offer.provider_pseudonym} acceptée`,
+          new Date().toISOString(),
+        ),
+      ],
+      proofs: [],
+      payment_state: null,
+      created_at: new Date().toISOString(),
+    };
+    db.missions.set(mission.id, mission);
+    db.messages.set(mission.id, []);
+    // choose-offer renvoie MissionResource (schéma Mission, 10 clés) —
+    // l'API réelle n'inclut ni steps ni payment_state ici.
+    const { client_id: _c, provider_id: _p, request: _r, steps: _s, proofs: _pf, payment_state: _ps, ...publicMission } = mission;
+    return json(publicMission);
+  }),
+
+  // ===== MISSIONS =====
+  http.get(`${API}/missions`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const url = new URL(request.url);
+    const role = url.searchParams.get('role');
+    const status = url.searchParams.get('status');
+    let list = [...db.missions.values()].filter((m) =>
+      role === 'client'
+        ? m.client_id === user.id
+        : role === 'provider'
+          ? m.provider_id === user.id
+          : true,
+    );
+    if (status) list = list.filter((m) => m.status === status);
+    return json({
+      data: list.map((m) => {
+        const isClient = m.client_id === user.id;
+        return {
+          id: m.id,
+          request_id: m.request_id,
+          status: m.status,
+          title: m.title,
+          type: m.type,
+          price_xof: m.price_xof,
+          counterparty_pseudonym: isClient
+            ? m.counterparty_pseudonym
+            : (db.users.get(m.client_id)?.pseudonym ?? ''),
+          my_role: isClient ? 'client' : 'provider',
+          address: m.address ?? null,
+          created_at: m.created_at,
+        };
+      }),
+    });
+  }),
+
+  http.get(`${API}/missions/:id`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (
+      m.client_id !== user.id &&
+      m.provider_id !== user.id &&
+      !['manager', 'admin'].includes(user.role)
+    )
+      return forbidden('Vous ne participez pas à cette mission.');
+
+    const isClient = m.client_id === user.id;
+    const payment = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    const { client_id: _c, provider_id: _p, request: _r, ...rest } = m;
+    return json({
+      ...rest,
+      counterparty_pseudonym: isClient
+        ? m.counterparty_pseudonym
+        : (db.users.get(m.client_id)?.pseudonym ?? ''),
+      my_role: isClient ? 'client' : 'provider',
+      payment_state: payment?.state ?? null,
+    });
+  }),
+
+  http.post(`${API}/missions/:id/steps`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.provider_id !== user.id) return forbidden("Seul l'intervenant déclare les étapes.");
+
+    // Le front envoie du JSON (kind/note) ; multipart accepté aussi pour les uploads.
+    const contentType = request.headers.get('Content-Type') ?? '';
+    let kind: string;
+    let note: string | null;
+    if (contentType.includes('application/json')) {
+      const body = (await request.json()) as { kind?: string; note?: string };
+      kind = String(body.kind ?? '');
+      note = body.note ?? null;
+    } else {
+      const form = await request.formData();
+      kind = String(form.get('kind') ?? '');
+      note = form.get('note') ? String(form.get('note')) : null;
+    }
+    const step = missionStep(kind, note, new Date().toISOString());
+    m.steps.push(step);
+
+    // Avance la mission selon l'étape déclarée.
+    const map: Record<string, MissionStatus> = {
+      in_progress: 'en_cours',
+      proof_deposited: 'preuve_deposee',
+      on_the_way: 'en_route',
+      delivered: 'livree',
+      confirmed: 'confirmee',
+    };
+    const next = kind ? map[kind] : undefined;
+    if (next) m.status = next;
+    return json(step, 201);
+  }),
+
+  http.post(`${API}/missions/:id/proofs`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m || m.provider_id !== user.id) return forbidden("Seul l'intervenant dépose des preuves.");
+    const form = await request.formData();
+    const file = form.get('file') as File | null;
+    if (!file) return validation({ file: ['Fichier requis.'] });
+    if (file.size > 5 * 1024 * 1024) return validation({ file: ['Image trop lourde (max 5 Mo).'] });
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+      return validation({ file: ['Format accepté : JPEG, PNG ou WebP.'] });
+
+    const proof = {
+      id: uuid(),
+      url: `mock://proofs/${uuid()}`,
+      mime: file.type,
+      size: file.size,
+      taken_at: new Date().toISOString(),
+      note: form.get('note') ? String(form.get('note')) : null,
+    };
+    m.proofs.push(proof);
+    if (!m.steps.some((s) => s.kind === 'proof_deposited')) {
+      m.steps.push(
+        missionStep('proof_deposited', 'Preuve photo déposée', new Date().toISOString()),
+      );
+      m.status = 'preuve_deposee';
+    }
+    return json(proof, 201);
+  }),
+
+  http.get(`${API}/missions/:id/delivery-code`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m || m.client_id !== user.id) return forbidden('Code réservé au client.');
+    const dc = db.deliveryCodes.get(m.id) ?? { code: 'RD-0000', used: false };
+    return json({ code: dc.code, expires_at: new Date(Date.now() + 3600_000).toISOString() });
+  }),
+
+  http.post(`${API}/missions/:id/delivery-code/verify`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m || m.provider_id !== user.id) return forbidden("Seul l'intervenant saisit le code.");
+    const body = (await request.json()) as { code: string };
+    const dc = db.deliveryCodes.get(m.id);
+    const attempts = (db.deliveryAttempts.get(m.id) ?? 0) + 1;
+    db.deliveryAttempts.set(m.id, attempts);
+    if (attempts > 5) return json({ message: 'Trop de tentatives. Contactez le support.' }, 422);
+    if (!dc || dc.used || dc.code !== body.code) {
+      return json({ message: 'Code invalide.', attempts_left: 5 - attempts }, 422);
+    }
+    dc.used = true;
+    m.status = 'livree';
+    m.steps.push(missionStep('delivered', 'Code de remise validé', new Date().toISOString()));
+    // L'API réelle renvoie MissionResource (schéma Mission, 10 clés) —
+    // pas le détail : steps/proofs/payment_state absents.
+    const isClient = m.client_id === user.id;
+    return json({
+      id: m.id,
+      request_id: m.request_id,
+      status: m.status,
+      title: m.title,
+      type: m.type,
+      price_xof: m.price_xof,
+      counterparty_pseudonym: isClient
+        ? m.counterparty_pseudonym
+        : (db.users.get(m.client_id)?.pseudonym ?? ''),
+      my_role: isClient ? 'client' : 'provider',
+      address: m.address ?? null,
+      created_at: m.created_at,
+    });
+  }),
+
+  http.post(`${API}/missions/:id/call-token`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id && m.provider_id !== user.id)
+      return forbidden('Appel réservé aux participants.');
+    return json({
+      token: 'mock-livekit-token',
+      url: import.meta.env?.VITE_LIVEKIT_URL ?? 'ws://localhost:7880',
+      room: `mission-${m.id}`,
+      identity: user.pseudonym,
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    });
+  }),
+
+  http.post(`${API}/missions/:id/review`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id) return forbidden('Seul le client peut laisser un avis.');
+    if (m.status !== 'confirmee')
+      return json({ message: 'Avis possible uniquement après clôture de la mission.' }, 409);
+    if (db.reviews.some((r) => r.mission_id === m.id && r.author_id === user.id))
+      return json({ message: 'Vous avez déjà laissé un avis.' }, 409);
+
+    const body = (await request.json()) as { rating?: number; comment?: string };
+    const rating = Number(body.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+      return validation({ rating: ['Note entière entre 1 et 5 requise.'] });
+    if (body.comment && body.comment.length > 1000)
+      return validation({ comment: ['1000 caractères maximum.'] });
+
+    const review = {
+      id: uuid(),
+      mission_id: m.id,
+      author_id: user.id,
+      rating,
+      comment: body.comment ?? null,
+      created_at: new Date().toISOString(),
+    };
+    db.reviews.push(review);
+    // L'API réelle renvoie {id, mission_id, rating, comment, created_at}
+    // — jamais author_id (pas de schéma Review dans le contrat).
+    const { author_id: _a, ...publicReview } = review;
+    return json(publicReview, 201);
+  }),
+
+  // ===== MESSAGES =====
+  http.get(`${API}/missions/:id/messages`, ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    // Curseur `before` comme l'API réelle : 50 messages max, plus
+    // anciens que le message curseur, renvoyés ancien → récent.
+    const before = new URL(request.url).searchParams.get('before');
+    let messages = [...(db.messages.get(m.id) ?? [])];
+    if (before) {
+      const cursor = messages.find((msg) => msg.id === before);
+      if (cursor) messages = messages.filter((msg) => msg.created_at < cursor.created_at);
+    }
+    messages = messages
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 50)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const isClient = m.client_id === user.id;
+    return json({
+      data: messages.map((msg) => ({
+        ...msg,
+        is_mine: isClient
+          ? msg.sender_pseudonym === user.pseudonym
+          : msg.sender_pseudonym !== user.pseudonym,
+      })),
+    });
+  }),
+
+  http.post(`${API}/missions/:id/messages`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const m = db.missions.get(String(params.id));
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id && m.provider_id !== user.id)
+      return forbidden('Participant requis.');
+
+    const body = (await request.json()) as { body: string };
+    const text = String(body.body ?? '').trim();
+    if (!text) return validation({ body: ['Message vide.'] });
+    if (text.length > 2000) return validation({ body: ['2000 caractères maximum.'] });
+
+    const detection = detectContact(text);
+    const message: Message = {
+      id: uuid(),
+      sender_pseudonym: user.pseudonym,
+      is_mine: true,
+      body: detection.blocked ? MASK_WARNING : text,
+      masked: detection.blocked,
+      created_at: new Date().toISOString(),
+    };
+
+    if (detection.score > 0) {
+      const kind = detection.blocked ? 'blocked_message' : 'masked_message';
+      db.alerts.push({
+        id: uuid(),
+        user_pseudonym: user.pseudonym,
+        mission_id: m.id,
+        kind,
+        score: detection.score,
+        decision: detection.blocked ? 'blocked' : 'masked',
+        status: 'open',
+        created_at: new Date().toISOString(),
+      });
+    }
+    if (detection.blocked) {
+      // Message bloqué : on n'enregistre que l'avertissement, pas le contenu.
+      const list = db.messages.get(m.id) ?? [];
+      list.push({ ...message, body: MASK_WARNING });
+      db.messages.set(m.id, list);
+      return json({ ...message, body: MASK_WARNING }, 201);
+    }
+    const list = db.messages.get(m.id) ?? [];
+    list.push(message);
+    db.messages.set(m.id, list);
+    return json(message, 201);
+  }),
+
+  // ===== PAYMENTS =====
+  http.post(`${API}/payments`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const idem = request.headers.get('Idempotency-Key');
+    if (!idem) return json({ message: 'En-tête Idempotency-Key requis.' }, 422);
+    if (db.idempotency.has(idem)) return json(db.idempotency.get(idem) as JsonBodyType, 201);
+
+    const body = (await request.json()) as { mission_id: string };
+    const m = db.missions.get(body.mission_id);
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+    if (m.client_id !== user.id) return forbidden('Seul le client paie.');
+    if (m.status !== 'attribuee' && m.status !== 'en_cours' && m.status !== 'preuve_deposee')
+      return json({ message: "La mission n'est pas payable dans cet état." }, 409);
+
+    const existing = [...db.payments.values()].find((p) => p.mission_id === m.id);
+    if (existing) return json(existing, 201);
+
+    const payment: Payment & { mission_id: string } = {
+      id: uuid(),
+      mission_id: m.id,
+      amount_xof: m.price_xof ?? 0,
+      state: 'sequestre',
+      reference: `PAY-${Date.now().toString(36).toUpperCase()}`,
+      created_at: new Date().toISOString(),
+      timeline: [
+        { state: 'initie', at: new Date().toISOString() },
+        { state: 'sequestre', at: new Date().toISOString() },
+      ],
+    };
+    db.payments.set(payment.id, payment);
+    db.idempotency.set(idem, payment);
+    return json(payment, 201);
+  }),
+
+  http.get(`${API}/payments`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const url = new URL(request.url);
+    const missionId = url.searchParams.get('mission_id');
+    // L'API réelle exige mission_id (422 sinon).
+    if (!missionId) return validation({ mission_id: ['The mission id field is required.'] });
+    const payment = [...db.payments.values()].find((p) => p.mission_id === missionId);
+    if (!payment) return json({ message: 'Aucun paiement pour cette mission.' }, 404);
+    const m = db.missions.get(payment.mission_id);
+    if (
+      m &&
+      m.client_id !== user.id &&
+      m.provider_id !== user.id &&
+      !['manager', 'admin'].includes(user.role)
+    )
+      return forbidden('Paiement réservé aux participants.');
+    return json(payment);
+  }),
+
+  http.post(`${API}/payments/:id/confirm`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const payment = db.payments.get(String(params.id));
+    if (!payment) return json({ message: 'Paiement introuvable.' }, 404);
+    const m = db.missions.get(payment.mission_id);
+    if (!m) return json({ message: 'Mission introuvable.' }, 404);
+
+    const body = (await request.json()) as { otp: string };
+    if (body.otp !== OTP_CODE) return json({ message: 'Code OTP invalide.' }, 422);
+
+    const isClient = m.client_id === user.id;
+    const isProvider = m.provider_id === user.id;
+
+    if (isClient && payment.state === 'sequestre') {
+      // Client confirme le versement → attente confirmation intervenant.
+      payment.state = 'attente_confirmation';
+      payment.timeline?.push({ state: 'verse', at: new Date().toISOString() });
+      payment.timeline?.push({ state: 'attente_confirmation', at: new Date().toISOString() });
+    } else if (isProvider && payment.state === 'attente_confirmation') {
+      // Intervenant confirme la réception → clôturé.
+      payment.state = 'cloture';
+      payment.timeline?.push({ state: 'cloture', at: new Date().toISOString() });
+      m.status = 'confirmee';
+    } else {
+      return json({ message: `Transition impossible depuis l'état « ${payment.state} ».` }, 422);
+    }
+    return json(payment);
+  }),
+
+  http.post(`${API}/payments/:id/dispute`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const payment = db.payments.get(String(params.id));
+    if (!payment) return json({ message: 'Paiement introuvable.' }, 404);
+    const body = (await request.json()) as { reason: string };
+    if (!body.reason || body.reason.length < 10)
+      return validation({ reason: ['Motif de 10 caractères minimum.'] });
+    if (payment.state === 'cloture' || payment.state === 'litige')
+      return json({ message: 'Litige non ouvert dans cet état.' }, 409);
+
+    payment.state = 'litige';
+    db.disputes.push({
+      id: uuid(),
+      payment_id: payment.id,
+      mission_id: payment.mission_id,
+      amount_xof: payment.amount_xof,
+      reason: body.reason,
+      opened_by_pseudonym: user.pseudonym,
+      state: 'open',
+      created_at: new Date().toISOString(),
+    });
+    return json({ message: 'Litige ouvert.' }, 201);
+  }),
+
+  http.get(`${API}/payments/:id/receipt`, () => {
+    return new HttpResponse('%PDF-1.4 mock', {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf' },
+    });
+  }),
+
+  // ===== PROVIDERS =====
+  http.post(`${API}/providers/me/profile`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const form = await request.formData();
+    const kind = String(form.get('kind') ?? '');
+    const doc = form.get('fictive_doc') as File | null;
+    if (!['livreur', 'prestataire', 'gardien'].includes(kind))
+      return validation({ kind: ["Type d'intervenant invalide."] });
+    if (!doc) return validation({ fictive_doc: ['Pièce fictive requise.'] });
+
+    const profile = {
+      id: uuid(),
+      user_id: user.id,
+      user_pseudonym: user.pseudonym,
+      kind: kind as 'livreur' | 'prestataire' | 'gardien',
+      status: 'pending' as const,
+      created_at: new Date().toISOString(),
+    };
+    db.providerProfiles.set(profile.id, profile);
+    return json(profile, 201);
+  }),
+
+  http.get(`${API}/providers/me`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const profile = [...db.providerProfiles.values()].find((p) => p.user_id === user.id);
+    if (!profile) return json({ message: 'Pas de profil intervenant.' }, 404);
+    const { user_id: _u, decision: _d, ...rest } = profile;
+    return json(rest);
+  }),
+
+  // ===== BACK-OFFICE =====
+  http.get(`${API}/manager/providers`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    return json({
+      data: [...db.providerProfiles.values()].filter((p) => p.status === 'pending'),
+    });
+  }),
+
+  http.post(`${API}/manager/providers/:id/validate`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    const profile = db.providerProfiles.get(String(params.id));
+    if (!profile) return json({ message: 'Profil introuvable.' }, 404);
+    const body = (await request.json()) as { decision: 'validated' | 'rejected' };
+    profile.status = body.decision;
+    return json({ message: 'Décision enregistrée.' });
+  }),
+
+  http.get(`${API}/manager/alerts`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    return json({ data: db.alerts });
+  }),
+
+  http.get(`${API}/manager/disputes`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    return json({ data: db.disputes.filter((d) => d.state === 'open') });
+  }),
+
+  http.post(`${API}/manager/disputes/:id/resolve`, async ({ request, params }) => {
+    const user = userFromRequest(request);
+    if (!user || !['manager', 'admin'].includes(user.role))
+      return forbidden('Rôle responsable requis.');
+    const dispute = db.disputes.find((d) => d.id === params.id);
+    if (!dispute) return json({ message: 'Litige introuvable.' }, 404);
+    const body = (await request.json()) as { decision: 'pay' | 'refund'; motive: string };
+    if (!body.motive || body.motive.length < 10)
+      return validation({ motive: ['Motif de 10 caractères minimum.'] });
+    dispute.state = 'resolved';
+    dispute.decision = body.decision;
+    dispute.motive = body.motive;
+    const payment = db.payments.get(dispute.payment_id);
+    if (payment) payment.state = body.decision === 'pay' ? 'cloture' : 'rembourse';
+    return json({ message: 'Litige tranché.' });
+  }),
+
+  http.get(`${API}/manager/users`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user || user.role !== 'admin') return forbidden('Rôle administrateur requis.');
+    return json({ data: [...db.users.values()].map(publicUser) });
+  }),
+
+  // ===== PUSH =====
+  http.post(`${API}/push/subscriptions`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const body = (await request.json()) as unknown;
+    db.pushSubscriptions.push(body);
+    return json({ message: 'Abonnement enregistré.' }, 201);
+  }),
+
+  // Reset utilitaire pour les tests.
+  http.post(`${API}/__test/reset`, () => {
+    resetDb();
+    return json({ ok: true });
+  }),
+];
