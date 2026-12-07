@@ -821,6 +821,10 @@ paths:
     post:
       tags: [push]
       summary: Enregistrer un abonnement Web Push
+      description: >
+        Le serveur enverra ensuite des notifications JSON
+        `{ title, body, url }` via le protocole Web Push (VAPID en prod) ;
+        le service worker les affiche et ouvre `url` au clic.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

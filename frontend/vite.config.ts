@@ -36,6 +36,8 @@ export default defineConfig({
         // Navigation : page hors connexion si le réseau échoue.
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
+        // Événements Web Push (push / notificationclick) dans le SW.
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         runtimeCaching: [
           {
