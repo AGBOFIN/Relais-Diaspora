@@ -5,6 +5,7 @@ import { ApiError } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input, Select, Textarea } from '../components/ui/Field';
+import { IconLock } from '../components/ui/icons';
 import type { RequestType } from '../lib/types';
 
 const TYPES: { value: RequestType; label: string; hint: string }[] = [
@@ -260,7 +261,8 @@ export default function NewRequest() {
                 hint="Cachée jusqu'au choix d'une offre — visible ensuite par l'intervenant retenu."
               />
               <p className="rounded-xl bg-or/15 px-3 py-2 text-xs text-encre">
-                🔒 L'adresse exacte ne sera visible qu'après le choix d'une offre.
+                <IconLock className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> L'adresse exacte ne
+                sera visible qu'après le choix d'une offre.
               </p>
             </>
           )}

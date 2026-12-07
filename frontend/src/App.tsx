@@ -9,6 +9,14 @@ import { getEcho, leaveAllChannels, realtimeEnabled } from './lib/realtime';
 import { useUserRealtime } from './lib/useRealtime';
 import { getToken } from './lib/session';
 import { useToast } from './components/ui/Toast';
+import {
+  IconBell,
+  IconClipboardList,
+  IconPlus,
+  IconSearch,
+  IconSliders,
+  IconUser,
+} from './components/ui/icons';
 import type { Role } from './lib/types';
 
 // Découpage par route (lazy loading) pour la performance.
@@ -58,23 +66,59 @@ function RedirectByRole() {
 }
 
 const clientNav: NavItem[] = [
-  { to: '/missions', label: 'Missions', icon: '◉', end: true },
-  { to: '/missions/nouvelle', label: 'Demande', icon: '＋', end: true },
-  { to: '/notifications', label: 'Alertes', icon: '◔' },
-  { to: '/profil', label: 'Profil', icon: '◍' },
+  {
+    to: '/missions',
+    label: 'Missions',
+    icon: <IconClipboardList className="h-5 w-5" />,
+    end: true,
+  },
+  {
+    to: '/missions/nouvelle',
+    label: 'Demande',
+    icon: <IconPlus className="h-5 w-5" />,
+    end: true,
+  },
+  {
+    to: '/notifications',
+    label: 'Alertes',
+    icon: <IconBell className="h-5 w-5" />,
+  },
+  { to: '/profil', label: 'Profil', icon: <IconUser className="h-5 w-5" /> },
 ];
 
 const providerNav: NavItem[] = [
-  { to: '/demandes', label: 'Demandes', icon: '◎', end: true },
-  { to: '/missions', label: 'Mes missions', icon: '◉' },
-  { to: '/notifications', label: 'Alertes', icon: '◔' },
-  { to: '/profil', label: 'Profil', icon: '◍' },
+  {
+    to: '/demandes',
+    label: 'Demandes',
+    icon: <IconSearch className="h-5 w-5" />,
+    end: true,
+  },
+  {
+    to: '/missions',
+    label: 'Mes missions',
+    icon: <IconClipboardList className="h-5 w-5" />,
+  },
+  {
+    to: '/notifications',
+    label: 'Alertes',
+    icon: <IconBell className="h-5 w-5" />,
+  },
+  { to: '/profil', label: 'Profil', icon: <IconUser className="h-5 w-5" /> },
 ];
 
 const managerNav: NavItem[] = [
-  { to: '/gestion', label: 'Gestion', icon: '⚙', end: true },
-  { to: '/notifications', label: 'Alertes', icon: '◔' },
-  { to: '/profil', label: 'Profil', icon: '◍' },
+  {
+    to: '/gestion',
+    label: 'Gestion',
+    icon: <IconSliders className="h-5 w-5" />,
+    end: true,
+  },
+  {
+    to: '/notifications',
+    label: 'Alertes',
+    icon: <IconBell className="h-5 w-5" />,
+  },
+  { to: '/profil', label: 'Profil', icon: <IconUser className="h-5 w-5" /> },
 ];
 
 function navFor(user: ReturnType<typeof useAuth>['user'], unreadNotifications = 0): NavItem[] {

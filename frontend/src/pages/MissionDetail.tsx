@@ -26,7 +26,18 @@ import { Stepper, type Step } from '../components/ui/Stepper';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/States';
 import { RequestDetailsCard } from '../components/RequestDetailsCard';
-import { IconPin } from '../components/ui/icons';
+import {
+  IconAlertTriangle,
+  IconCamera,
+  IconFileText,
+  IconHourglass,
+  IconPaperclip,
+  IconPhone,
+  IconPin,
+  IconReceipt,
+  IconShield,
+  IconStar,
+} from '../components/ui/icons';
 import { Input, Select, Textarea } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
 import { formatXof, formatDateTime } from '../lib/format';
@@ -246,7 +257,9 @@ export default function MissionDetail() {
       {/* Compte rendu post-intervention */}
       {(mission.report || (reportExpected && reportClosable)) && (
         <Card>
-          <h2 className="mb-2 font-display font-bold text-encre">Compte rendu</h2>
+          <h2 className="mb-2 flex items-center gap-2 font-display font-bold text-encre">
+            <IconFileText className="h-5 w-5" /> Compte rendu
+          </h2>
           {mission.report ? (
             <div className="rounded-xl bg-creme p-3">
               <p className="whitespace-pre-line text-sm text-encre">{mission.report.body}</p>
@@ -286,7 +299,8 @@ export default function MissionDetail() {
             </form>
           ) : (
             <p className="text-sm text-gris">
-              ⏳ Le compte rendu de {mission.counterparty_pseudonym} n'est pas encore déposé.
+              <IconHourglass className="mr-1 inline h-4 w-4 align-[-2px]" /> Le compte rendu de{' '}
+              {mission.counterparty_pseudonym} n'est pas encore déposé.
             </p>
           )}
         </Card>
@@ -545,7 +559,8 @@ export default function MissionDetail() {
         <h2 className="mb-2 font-display font-bold text-encre">Appel</h2>
         <Link to={`/missions/${mission.id}/appel`}>
           <Button variant="secondary" className="w-full">
-            📞 Appeler {mission.counterparty_pseudonym}
+            <IconPhone className="mr-1 inline h-4 w-4 align-[-2px]" /> Appeler{' '}
+            {mission.counterparty_pseudonym}
           </Button>
         </Link>
         <p className="mt-1 text-xs text-gris">Aucun numéro n'est visible ni nécessaire.</p>
@@ -557,14 +572,16 @@ export default function MissionDetail() {
           <h2 className="mb-2 font-display font-bold text-encre">Preuves</h2>
           {mission.request?.details?.receipt_required && (
             <p className="mb-2 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
-              🧾 Reçu d'achat exigé par le client — joignez-le avec la photo de livraison.
+              <IconReceipt className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> Reçu d'achat exigé
+              par le client — joignez-le avec la photo de livraison.
             </p>
           )}
           <ul className="flex flex-col gap-2">
             {mission.proofs.map((p) => (
               <li key={p.id} className="rounded-xl bg-creme p-3 text-sm">
-                <span aria-hidden="true">📷</span> {p.note ?? 'Preuve déposée'} ·{' '}
-                {formatDateTime(p.taken_at)} · {(p.size / 1024).toFixed(0)} Ko
+                <IconCamera className="mr-1 inline h-4 w-4 align-[-2px]" />{' '}
+                {p.note ?? 'Preuve déposée'} · {formatDateTime(p.taken_at)} ·{' '}
+                {(p.size / 1024).toFixed(0)} Ko
               </li>
             ))}
           </ul>
@@ -575,9 +592,17 @@ export default function MissionDetail() {
       {mission.review && (
         <Card>
           <h2 className="mb-2 font-display font-bold text-encre">Avis</h2>
-          <p className="text-lg text-vert" aria-label={`Note : ${mission.review.rating} sur 5`}>
-            {'★'.repeat(mission.review.rating)}
-            <span className="text-ligne">{'★'.repeat(5 - mission.review.rating)}</span>
+          <p
+            className="flex text-lg text-vert"
+            aria-label={`Note : ${mission.review.rating} sur 5`}
+          >
+            {Array.from({ length: 5 }, (_, i) => (
+              <IconStar
+                key={i}
+                filled={i < mission.review!.rating}
+                className={i < mission.review!.rating ? 'h-5 w-5' : 'h-5 w-5 text-ligne'}
+              />
+            ))}
           </p>
           {mission.review.comment && (
             <p className="mt-1 text-sm text-encre">« {mission.review.comment} »</p>
@@ -606,7 +631,7 @@ export default function MissionDetail() {
               label="Note"
               value={String(rating)}
               onChange={(e) => setRating(Number(e.target.value))}
-              options={[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} ★` }))}
+              options={[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n}/5` }))}
             />
             <Input
               label="Commentaire (facultatif)"
@@ -668,8 +693,9 @@ export default function MissionDetail() {
       <Card>
         <h2 className="mb-1 font-display font-bold text-encre">Discussion</h2>
         <p className="mb-3 rounded-xl bg-or/15 px-3 py-2 text-xs text-encre">
-          ⚠️ Les coordonnées (téléphone, e-mail, réseaux) sont interdites sur la plateforme. Les
-          messages concernés sont bloqués automatiquement.
+          <IconAlertTriangle className="mr-1 inline h-4 w-4 align-[-2px]" /> Les coordonnées
+          (téléphone, e-mail, réseaux) sont interdites sur la plateforme. Les messages concernés
+          sont bloqués automatiquement.
         </p>
         <ul
           aria-live="polite"
@@ -686,7 +712,12 @@ export default function MissionDetail() {
               <span className="mr-1 text-[10px] font-semibold uppercase opacity-70">
                 {msg.sender_pseudonym}
               </span>
-              {msg.masked && <span aria-label="message masqué">🛡️ </span>}
+              {msg.masked && (
+                <IconShield
+                  className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]"
+                  aria-label="message masqué"
+                />
+              )}
               {msg.body}
             </li>
           ))}
@@ -787,7 +818,15 @@ function StepForm({
             className="sr-only"
             onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
           />
-          {file ? '📎 Changer la photo / reçu' : '📎 Joindre une photo / reçu'}
+          {file ? (
+            <>
+              <IconPaperclip className="h-4 w-4" /> Changer la photo / reçu
+            </>
+          ) : (
+            <>
+              <IconPaperclip className="h-4 w-4" /> Joindre une photo / reçu
+            </>
+          )}
         </label>
         {file && (
           <p className="flex items-center justify-between rounded-xl bg-creme px-3 py-2 text-xs text-encre">
