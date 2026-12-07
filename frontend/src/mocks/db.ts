@@ -2,6 +2,7 @@
 // Aucune donnée réelle. Les UUID sont des faux UUID v4.
 import type {
   Alert,
+  DetectionEvent,
   Dispute,
   Message,
   MissionDetail,
@@ -16,6 +17,7 @@ export interface StoredUser extends User {
   email: string;
   phone?: string;
   password: string;
+  consent_at?: string;
 }
 
 export interface OtpChallenge {
@@ -24,6 +26,13 @@ export interface OtpChallenge {
   code: string;
   attempts_left: number;
   expires_at: number;
+  // Données d'inscription en attente de vérification OTP.
+  registration?: {
+    pseudonym: string;
+    password: string;
+    role_hint?: 'client' | 'provider';
+    consent_at: string;
+  };
 }
 
 export interface StoredMission extends MissionDetail {
@@ -41,9 +50,10 @@ export const db = {
   missions: new Map<string, StoredMission>(),
   messages: new Map<string, Message[]>(), // missionId -> messages
   payments: new Map<string, Payment & { mission_id: string }>(),
-  deliveryCodes: new Map<string, { code: string; used: boolean }>(), // missionId
+  deliveryCodes: new Map<string, { code: string; used: boolean; expires_at?: string }>(), // missionId
   providerProfiles: new Map<string, ProviderProfile & { user_id: string; decision?: string }>(),
   alerts: [] as Alert[],
+  detectionEvents: [] as DetectionEvent[],
   disputes: [] as Dispute[],
   reviews: [] as {
     id: string;
@@ -53,10 +63,30 @@ export const db = {
     comment: string | null;
     created_at: string;
   }[],
+  notifications: [] as {
+    id: string;
+    user_id: string;
+    type: string;
+    title: string;
+    body: string;
+    link: string | null;
+    read_at: string | null;
+    created_at: string;
+  }[],
   pushSubscriptions: [] as unknown[],
   idempotency: new Map<string, unknown>(), // key -> réponse
   deliveryAttempts: new Map<string, number>(),
-  detectionCount: new Map<string, number>(),
+  // Horodatages des détections de contact (récidive = ≥3 sous 7 jours).
+  detectionCount: new Map<string, number[]>(),
+  restrictions: [] as {
+    id: string;
+    user_id: string;
+    user_pseudonym: string;
+    action: 'restricted' | 'reactivated';
+    motive: string | null;
+    actor_pseudonym: string;
+    created_at: string;
+  }[],
 };
 
 function uuid(seed: number): string {
@@ -83,13 +113,11 @@ function seed(): void {
     password: 'Demo#2026',
     role,
     status,
-    avatar_url: null,
-    rating_avg: null,
   });
 
   const client = mk(1, 'Afi', 'client@demo.test', 'client');
   const livreur = mk(2, 'Kofi', 'livreur@demo.test', 'provider');
-  const prestataire = mk(3, 'Mariam', 'prestataire@demo.test', 'provider');
+  const prestataire = mk(3, 'Mariam', 'prestataire@demo.test', 'provider', 'restricted');
   const responsable = mk(4, 'Responsable', 'responsable@demo.test', 'manager');
   const admin = mk(5, 'Admin', 'admin@demo.test', 'admin');
   const nouveau = mk(6, 'NewIntervenant', 'intervenant@demo.test', 'provider', 'pending');
@@ -152,6 +180,7 @@ function seed(): void {
       period_end: iso(60 * 24 * 16),
       tasks: ['Arroser le jardin', 'Relever le courrier'],
       report_with_photos: true,
+      address: 'Rue des Jardins 12, derrière la pharmacie, Hôpital, Lomé',
     },
     client_pseudonym: client.pseudonym,
     created_at: iso(-30),
@@ -220,7 +249,18 @@ function seed(): void {
     status: 'proposed',
     created_at: iso(-20),
   };
-  db.offers.push(offer1, offer2);
+  // Offre sur la demande construction : illustrera le paiement par jalons.
+  const offer3: Offer = {
+    id: uuid(203),
+    request_id: reqConso.id,
+    provider_pseudonym: 'Kofi',
+    provider_rating: 4.6,
+    price_xof: 150000,
+    delay_hours: 720,
+    status: 'proposed',
+    created_at: iso(-15),
+  };
+  db.offers.push(offer1, offer2, offer3);
 
   // --- Mission en cours ---
   const mission: StoredMission = {
@@ -234,27 +274,23 @@ function seed(): void {
     price_xof: 7500,
     counterparty_pseudonym: 'Kofi',
     my_role: 'client',
-    address: null,
     request: reqDone,
     steps: [
-      { id: uuid(401), kind: 'published', note: 'Demande publiée', proof: null, created_at: iso(-60 * 24 * 3) },
+      { id: uuid(401), kind: 'published', note: 'Demande publiée', created_at: iso(-60 * 24 * 3) },
       {
         id: uuid(402),
         kind: 'attributed',
         note: 'Offre de Kofi acceptée',
-        proof: null,
         created_at: iso(-60 * 24 * 3 + 60),
       },
       {
         id: uuid(403),
         kind: 'in_progress',
         note: 'Kofi est en route vers le marché',
-        proof: null,
         created_at: iso(-120),
       },
     ],
     proofs: [],
-    payment_state: 'sequestre',
     created_at: iso(-60 * 24 * 3),
   };
   db.missions.set(mission.id, mission);
@@ -291,7 +327,92 @@ function seed(): void {
     ],
   };
   db.payments.set(payment.id, payment);
-  db.deliveryCodes.set(mission.id, { code: 'RD-4821', used: false });
+  db.deliveryCodes.set(mission.id, {
+    code: 'RD-4821',
+    used: false,
+    expires_at: iso(24),
+  });
+
+  // --- Mission terminée avec avis (illustre l'affichage des notes) ---
+  const reqTermine: Request & { client_id: string } = {
+    id: uuid(106),
+    client_id: client.id,
+    type: 'course',
+    title: 'Courses pharmacie (terminée)',
+    description: 'Achat de médicaments sur ordonnance.',
+    budget_cap_xof: 10000,
+    location: 'Pharmacie du centre, Lomé',
+    deadline_at: iso(-60 * 24 * 4),
+    status: 'confirmed',
+    details: { items: [{ label: 'Ordonnance', quantity: 1 }], receipt_required: true },
+    client_pseudonym: client.pseudonym,
+    created_at: iso(-60 * 24 * 6),
+  };
+  db.requests.set(reqTermine.id, reqTermine);
+
+  const missionDone: StoredMission = {
+    id: uuid(302),
+    request_id: reqTermine.id,
+    client_id: client.id,
+    provider_id: livreur.id,
+    status: 'confirmee',
+    title: reqTermine.title,
+    type: 'course',
+    price_xof: 9000,
+    counterparty_pseudonym: 'Kofi',
+    my_role: 'client',
+    request: reqTermine,
+    steps: [
+      {
+        id: uuid(411),
+        kind: 'published',
+        note: 'Demande publiée',
+        created_at: iso(-60 * 24 * 6),
+      },
+      {
+        id: uuid(412),
+        kind: 'attributed',
+        note: 'Offre de Kofi acceptée',
+        created_at: iso(-60 * 24 * 6 + 60),
+      },
+      {
+        id: uuid(413),
+        kind: 'delivered',
+        note: 'Code de remise validé',
+        created_at: iso(-60 * 24 * 5),
+      },
+      {
+        id: uuid(414),
+        kind: 'confirmed',
+        note: 'Mission confirmée par le client',
+        created_at: iso(-60 * 24 * 4),
+      },
+    ],
+    proofs: [],
+    created_at: iso(-60 * 24 * 6),
+  };
+  db.missions.set(missionDone.id, missionDone);
+  db.messages.set(missionDone.id, []);
+  db.payments.set(uuid(602), {
+    id: uuid(602),
+    mission_id: missionDone.id,
+    amount_xof: 9000,
+    state: 'cloture',
+    reference: 'PAY-DEMO-002',
+    created_at: iso(-60 * 24 * 6 + 120),
+    timeline: [
+      { state: 'initie', at: iso(-60 * 24 * 6 + 120) },
+      { state: 'cloture', at: iso(-60 * 24 * 4) },
+    ],
+  });
+  db.reviews.push({
+    id: uuid(1001),
+    mission_id: missionDone.id,
+    author_id: client.id,
+    rating: 5,
+    comment: 'Très ponctuel, achats conformes au reçu.',
+    created_at: iso(-30),
+  });
 
   // --- Profil intervenant en attente (pour le back-office) ---
   db.providerProfiles.set(uuid(701), {
@@ -301,6 +422,17 @@ function seed(): void {
     kind: 'livreur',
     status: 'pending',
     created_at: iso(-60 * 24),
+  });
+
+  // Profil déjà validé : Kofi peut déposer des offres.
+  db.providerProfiles.set(uuid(702), {
+    id: uuid(702),
+    user_id: livreur.id,
+    user_pseudonym: livreur.pseudonym,
+    kind: 'prestataire',
+    status: 'validated',
+    validated_at: iso(-60 * 24 * 10),
+    created_at: iso(-60 * 24 * 12),
   });
 
   // --- Alertes de détection ---
@@ -326,6 +458,29 @@ function seed(): void {
     },
   );
 
+  // --- Journal de détection (supervision) ---
+  db.detectionEvents.push(
+    {
+      id: uuid(803),
+      user_pseudonym: 'Kofi',
+      mission_id: mission.id,
+      normalized: 'mon numero +228 90 12 34 56',
+      rule_hits: ['numéro de téléphone'],
+      score: 2,
+      decision: 'masked',
+      created_at: iso(-50),
+    },
+    {
+      id: uuid(804),
+      user_pseudonym: 'Mariam',
+      normalized: 'ecris moi sur whatsapp',
+      rule_hits: ['application de contact'],
+      score: 4,
+      decision: 'blocked',
+      created_at: iso(-30),
+    },
+  );
+
   // --- Litige de démo ---
   db.disputes.push({
     id: uuid(901),
@@ -335,7 +490,81 @@ function seed(): void {
     reason: 'Le reçu ne correspond pas à la commande.',
     opened_by_pseudonym: 'Afi',
     state: 'open',
+    previous_status: 'en_cours',
     created_at: iso(-20),
+  });
+
+  // --- Notifications de démo ---
+  const notif = (
+    seedNum: number,
+    userId: string,
+    type: string,
+    title: string,
+    body: string,
+    link: string | null,
+    read: boolean,
+    offsetMin: number,
+  ) =>
+    db.notifications.push({
+      id: uuid(seedNum),
+      user_id: userId,
+      type,
+      title,
+      body,
+      link,
+      read_at: read ? iso(offsetMin) : null,
+      created_at: iso(offsetMin),
+    });
+
+  notif(
+    1101,
+    client.id,
+    'offer_received',
+    'Nouvelle offre reçue',
+    'Kofi a proposé 12 000 FCFA pour « Courses au marché ».',
+    `/demandes/${reqCourse.id}/offres`,
+    false,
+    -30,
+  );
+  notif(
+    1102,
+    client.id,
+    'payment',
+    'Paiement séquestré',
+    '7 500 FCFA sont séquestrés pour « Courses pharmacie ».',
+    `/missions/${mission.id}`,
+    true,
+    -60 * 24 * 3 + 125,
+  );
+  notif(
+    1103,
+    livreur.id,
+    'payment',
+    'Paiement séquestré',
+    '9 000 FCFA sont séquestrés pour « Courses pharmacie (terminée) ».',
+    `/missions/${missionDone.id}`,
+    false,
+    -60 * 24 * 6 + 125,
+  );
+  notif(
+    1104,
+    livreur.id,
+    'review',
+    'Nouvel avis reçu',
+    'Afi vous a laissé 5/5 sur « Courses pharmacie (terminée) ».',
+    `/missions/${missionDone.id}`,
+    false,
+    -30,
+  );
+  // --- Restrictions de démo ---
+  db.restrictions.push({
+    id: uuid(1002),
+    user_id: prestataire.id,
+    user_pseudonym: prestataire.pseudonym,
+    action: 'restricted',
+    motive: 'Récidive : 3 détections de coordonnées sous 7 jours.',
+    actor_pseudonym: 'system',
+    created_at: iso(-60 * 24 * 2),
   });
 }
 
@@ -351,12 +580,15 @@ export function resetDb(): void {
   db.deliveryCodes.clear();
   db.providerProfiles.clear();
   db.alerts = [];
+  db.detectionEvents = [];
   db.disputes = [];
   db.reviews = [];
+  db.notifications = [];
   db.pushSubscriptions = [];
   db.idempotency.clear();
   db.deliveryAttempts.clear();
   db.detectionCount.clear();
+  db.restrictions = [];
   seed();
 }
 
