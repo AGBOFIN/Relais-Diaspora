@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* Accessibilité : focus visible clavier partout (les cibles tactiles
+ * ≥ 44 px sont portées par les classes min-h-11/min-w-11 des
+ * composants — convention à respecter sur les écrans à venir). */
+:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
+
+/* Respect du réglage « réduire les animations » du système. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
