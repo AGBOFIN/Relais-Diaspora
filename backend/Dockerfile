@@ -17,4 +17,7 @@ RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoload
     && chown -R 1000:1000 /var/www/html
 
 EXPOSE 8000
+# Serveur PHP multi-workers : le webhook PSP peut être traité pendant
+# qu'une requête /payments attend la réponse du simulateur.
+ENV PHP_CLI_SERVER_WORKERS=4
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]

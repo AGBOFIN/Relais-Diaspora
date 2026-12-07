@@ -11,6 +11,7 @@ use App\Modules\Requests\Domain\Services\ContactDetector;
 use App\Modules\Requests\Infrastructure\Models\Offer;
 use App\Modules\Requests\Infrastructure\Models\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Enregistre l'offre d'un intervenant sur une demande ouverte.
@@ -33,9 +34,18 @@ class SubmitOffer
             throw new RequestAlreadyAttributedException;
         }
 
-        // La note est un texte libre : point d'extension contacts.
-        if (isset($data['note']) && is_string($data['note']) && $data['note'] !== '') {
-            $this->contactDetector->inspect($data['note']);
+        // La note est un texte libre : coordonnées → 422 (comme la
+        // description de demande), signal faible → conservé + alerte.
+        if (isset($data['note']) && is_string($data['note']) && trim($data['note']) !== '') {
+            $detection = $this->contactDetector->inspect(
+                $provider, null, $data['note'], 'offer',
+            );
+
+            if ($detection->blocked) {
+                throw ValidationException::withMessages([
+                    'note' => ['Les coordonnées ne sont pas autorisées sur la plateforme.'],
+                ]);
+            }
         }
 
         return DB::transaction(function () use ($provider, $request, $data) {

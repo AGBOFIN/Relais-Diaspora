@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Modules\Identity\Domain\Enums\ProviderProfileStatus;
 use App\Modules\Identity\Infrastructure\Models\ProviderProfile;
 use App\Modules\Identity\Infrastructure\Models\User;
+use App\Modules\Messaging\Infrastructure\Models\Message;
+use App\Modules\Payment\Infrastructure\Models\Payment;
 use App\Modules\Requests\Domain\Enums\MissionStatus;
 use App\Modules\Requests\Domain\Enums\MissionStepKind;
 use App\Modules\Requests\Domain\Enums\OfferStatus;
@@ -155,6 +157,33 @@ class RequestDemoSeeder extends Seeder
         ] as [$kind, $note]) {
             $mission->steps()->firstOrCreate(['kind' => $kind], ['note' => $note]);
         }
+
+        // Paiement séquestre de la mission démo + quelques messages,
+        // pour illustrer les écrans paiement et discussion du frontend.
+        Payment::updateOrCreate(
+            ['mission_id' => $mission->id],
+            [
+                'amount_xof' => 7500,
+                'state' => 'sequestre',
+                'reference' => 'PAY-DEMO0001',
+                'idempotency_key' => 'demo-seed-payment-0001',
+                'remise_otp' => '000000',
+                'reception_otp' => '000000',
+                'timeline' => [
+                    ['state' => 'initie', 'at' => $mission->created_at?->toISOString()],
+                    ['state' => 'sequestre', 'at' => $mission->created_at?->toISOString()],
+                ],
+            ],
+        );
+
+        Message::firstOrCreate(
+            ['mission_id' => $mission->id, 'sender_id' => $client->id],
+            ['body' => 'Bonjour, les médicaments sont prêts à être achetés.', 'masked' => false],
+        );
+        Message::firstOrCreate(
+            ['mission_id' => $mission->id, 'sender_id' => $kofi->id],
+            ['body' => 'Parfait, je passe à la pharmacie dans 20 minutes.', 'masked' => false],
+        );
     }
 
     /**

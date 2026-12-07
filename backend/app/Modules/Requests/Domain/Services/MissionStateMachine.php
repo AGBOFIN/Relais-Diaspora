@@ -21,18 +21,21 @@ final class MissionStateMachine
      * @var array<string, list<MissionStatus>>
      */
     private const TRANSITIONS = [
-        // attribuée → en cours (le prestataire démarre) ou annulée.
-        'attribuee' => [MissionStatus::EnCours, MissionStatus::Annulee],
-        // en cours → preuve déposée ou annulée.
-        'en_cours' => [MissionStatus::PreuveDeposee, MissionStatus::Annulee],
-        // preuve déposée → en route (livraison) ou annulée.
-        'preuve_deposee' => [MissionStatus::EnRoute, MissionStatus::Annulee],
-        // en route → livrée ou annulée.
-        'en_route' => [MissionStatus::Livree, MissionStatus::Annulee],
+        // Un litige peut éclater à tout moment avant la livraison
+        // (non-paiement, contestation) — le cahier des charges ne
+        // prévoit que en_cours → litige, on l'étend aux états amont.
+        'attribuee' => [MissionStatus::EnCours, MissionStatus::Annulee, MissionStatus::Litige],
+        // en cours → preuve déposée, annulée ou litige.
+        'en_cours' => [MissionStatus::PreuveDeposee, MissionStatus::Annulee, MissionStatus::Litige],
+        // preuve déposée → en route (livraison), annulée ou litige.
+        'preuve_deposee' => [MissionStatus::EnRoute, MissionStatus::Annulee, MissionStatus::Litige],
+        // en route → livrée, annulée ou litige.
+        'en_route' => [MissionStatus::Livree, MissionStatus::Annulee, MissionStatus::Litige],
         // livrée → confirmée (double confirmation) ou litige.
         'livree' => [MissionStatus::Confirmee, MissionStatus::Litige],
-        // litige → soldé par un responsable (retour en cours ou clôture).
-        'litige' => [MissionStatus::EnCours, MissionStatus::Annulee],
+        // litige → soldé par un responsable : retour en cours, clôture
+        // (décision « pay ») ou annulation (décision « refund »).
+        'litige' => [MissionStatus::EnCours, MissionStatus::Confirmee, MissionStatus::Annulee],
         // États terminaux : aucune sortie.
         'confirmee' => [],
         'annulee' => [],
@@ -56,5 +59,36 @@ final class MissionStateMachine
         }
 
         return $to;
+    }
+
+    /**
+     * `$to` est-il ATTEIGNABLE depuis `$from` en suivant les transitions
+     * autorisées (chemin possibly multi-étapes) ? Utilisé quand un
+     * événement externe impose un état sans décrire les étapes
+     * intermédiaires (ex. code de remise → livrée depuis en_cours).
+     */
+    public static function canReach(MissionStatus $from, MissionStatus $to): bool
+    {
+        if ($from === $to) {
+            return true;
+        }
+
+        $visited = [$from->value => true];
+        $queue = [$from];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            foreach (self::TRANSITIONS[$current->value] ?? [] as $next) {
+                if ($next === $to) {
+                    return true;
+                }
+                if (! isset($visited[$next->value])) {
+                    $visited[$next->value] = true;
+                    $queue[] = $next;
+                }
+            }
+        }
+
+        return false;
     }
 }

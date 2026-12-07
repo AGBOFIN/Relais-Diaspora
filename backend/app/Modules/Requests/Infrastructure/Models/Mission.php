@@ -3,6 +3,7 @@
 namespace App\Modules\Requests\Infrastructure\Models;
 
 use App\Modules\Identity\Infrastructure\Models\User;
+use App\Modules\Payment\Infrastructure\Models\Payment;
 use App\Modules\Requests\Domain\Enums\MissionStatus;
 use App\Modules\Requests\Domain\Enums\RequestType;
 use Illuminate\Database\Eloquent\Collection;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,6 +33,9 @@ use Illuminate\Support\Carbon;
  * @property-read User $provider
  * @property-read Offer $offer
  * @property-read Collection<int, MissionStep> $steps
+ * @property-read Collection<int, Proof> $proofs
+ * @property-read DeliveryCode|null $deliveryCode
+ * @property-read Payment|null $payment
  */
 class Mission extends Model
 {
@@ -78,5 +83,23 @@ class Mission extends Model
     public function steps(): HasMany
     {
         return $this->hasMany(MissionStep::class);
+    }
+
+    /** @return HasMany<Proof, $this> */
+    public function proofs(): HasMany
+    {
+        return $this->hasMany(Proof::class);
+    }
+
+    /** @return HasOne<DeliveryCode, $this> */
+    public function deliveryCode(): HasOne
+    {
+        return $this->hasOne(DeliveryCode::class);
+    }
+
+    /** @return HasOne<Payment, $this> */
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
     }
 }

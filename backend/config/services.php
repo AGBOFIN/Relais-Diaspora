@@ -35,4 +35,21 @@ return [
         ],
     ],
 
+    // Serveur LiveKit pour les appels audio des missions (simulé tant
+    // que les identifiants ne sont pas fournis).
+    'livekit' => [
+        'url' => env('LIVEKIT_URL', 'ws://localhost:7880'),
+    ],
+
+    // Simulateur de prestataire de paiement (PSP) : l'API appelle
+    // POST {url}/charge à l'initiation, et le PSP renvoie un webhook
+    // signé HMAC vers POST /api/v1/webhooks/psp.
+    'psp' => [
+        'url' => env('PSP_URL', 'http://psp-simulator:3000'),
+        // Secret HMAC partagé avec le simulateur — JAMAIS commité.
+        'webhook_secret' => env('PSP_WEBHOOK_SECRET'),
+        // Scénario forcé (?scenario=) pour les démos : success|failure|delayed|replay.
+        'scenario' => env('PSP_SCENARIO'),
+    ],
+
 ];

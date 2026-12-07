@@ -41,7 +41,8 @@ class MissionController
 
         return response()->json(
             MissionDetailResource::make($mission->loadMissing([
-                'request.items', 'client', 'provider', 'steps',
+                'request.items', 'client', 'provider',
+                'steps.proof', 'proofs', 'payment',
             ]))->resolve($request),
         );
     }

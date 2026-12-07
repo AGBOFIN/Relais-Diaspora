@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Requests\Domain\Exceptions\InvalidDeliveryCodeException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,6 +30,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['message' => 'Non authentifié.'], 401);
+            }
+        });
+
+        // Code de remise invalide : le corps doit contenir attempts_left
+        // (format Error du contrat), pas seulement le message.
+        $exceptions->render(function (InvalidDeliveryCodeException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'attempts_left' => $e->attemptsLeft,
+                ], 422);
             }
         });
     })->create();

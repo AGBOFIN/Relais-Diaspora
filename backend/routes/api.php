@@ -11,4 +11,13 @@ Route::prefix('v1')->group(function () {
 
     // Module Requests : /requests*, /missions* (demandes, offres, missions)
     require app_path('Modules/Requests/Presentation/routes.php');
+
+    // Module Messaging : /missions/{id}/messages
+    require app_path('Modules/Messaging/Presentation/routes.php');
+
+    // Module Payment : /payments*, /manager/disputes*
+    require app_path('Modules/Payment/Presentation/routes.php');
+
+    // Module Moderation : /manager/alerts
+    require app_path('Modules/Moderation/Presentation/routes.php');
 });

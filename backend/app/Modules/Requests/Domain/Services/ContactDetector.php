@@ -2,24 +2,30 @@
 
 namespace App\Modules\Requests\Domain\Services;
 
+use App\Modules\Identity\Infrastructure\Models\User;
+use App\Modules\Requests\Infrastructure\Models\Mission;
+
 /**
  * POINT D'EXTENSION — détection de coordonnées dans les textes saisis
- * (descriptions, notes d'offre, messages…).
+ * (chat, descriptions, notes d'offre, avis, profil…).
  *
- * Le cahier des charges interdit l'échange de contacts d'autrui ; le
- * module Moderation (lot ultérieur) fournira l'implémentation réelle
- * (masquage + signalement). En attendant, `NoopContactDetector` laisse
- * tout passer : le contrat de l'interface est déjà consommé partout où
- * du texte utilisateur entre en base, pour ne pas avoir à revisiter
- * chaque action plus tard.
+ * L'implémentation réelle vit dans le module Moderation
+ * (`ScreenText` : pipeline normalisation → règles → score → décision,
+ * journal `detection_events`, récidive, alertes). `$priorContext`
+ * permet la détection de numéros fragmentés sur plusieurs messages.
  */
 interface ContactDetector
 {
     /**
-     * Inspecte un texte libre.
-     *
-     * @return string|null Avertissement à joindre à la réponse, ou null
-     *                     si le texte est clean (comportement actuel).
+     * @param  string  $source  origine du texte (chat|request|offer|review|profile)
+     * @param  string|null  $priorContext  fenêtre de messages récents
+     *                                     du même expéditeur (fragmentation).
      */
-    public function inspect(string $text): ?string;
+    public function inspect(
+        User $user,
+        ?Mission $mission,
+        string $text,
+        string $source = 'text',
+        ?string $priorContext = null,
+    ): ContactDetection;
 }
