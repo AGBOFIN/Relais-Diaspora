@@ -17,6 +17,7 @@ import { useCallToken, useMission } from '../lib/hooks';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Logo } from '../components/ui/Logo';
+import { IconCamera, IconMic, IconMicOff, IconPhone, IconVideoOff } from '../components/ui/icons';
 
 type Phase = 'idle' | 'connecting' | 'connected' | 'error';
 
@@ -273,15 +274,25 @@ export default function Call() {
       <div className="flex w-full flex-col gap-3">
         {phase !== 'connected' ? (
           <Button size="lg" loading={phase === 'connecting'} onClick={() => void startCall()}>
-            📞 Démarrer l'appel
+            <IconPhone className="mr-1 inline h-5 w-5 align-[-2px]" /> Démarrer l'appel
           </Button>
         ) : (
           <div className="grid grid-cols-3 gap-2">
             <Button size="lg" variant="secondary" onClick={() => void toggleMic()}>
-              {muted ? '🎤 Activer' : '🔇 Micro'}
+              {muted ? (
+                <IconMic className="mr-1 inline h-5 w-5 align-[-2px]" />
+              ) : (
+                <IconMicOff className="mr-1 inline h-5 w-5 align-[-2px]" />
+              )}
+              {muted ? 'Activer' : 'Micro'}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => void toggleCamera()}>
-              {cameraOff ? '📷 Caméra' : '🚫 Caméra'}
+              {cameraOff ? (
+                <IconCamera className="mr-1 inline h-5 w-5 align-[-2px]" />
+              ) : (
+                <IconVideoOff className="mr-1 inline h-5 w-5 align-[-2px]" />
+              )}
+              Caméra
             </Button>
             <Button size="lg" variant="danger" onClick={hangUp}>
               Raccrocher

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from './ui/Button';
+import { IconDownload, IconShare } from './ui/icons';
 
 // Bouton « Installer l'app » : utilise beforeinstallprompt quand le
 // navigateur le permet (Chrome/Edge/Android), guide manuel sur iOS
@@ -49,14 +50,15 @@ export function InstallButton({ className = '' }: { className?: string }) {
   if (iosHint && !deferred) {
     return (
       <p className={`rounded-xl bg-creme px-4 py-3 text-center text-xs text-gris ${className}`}>
-        📲 Pour installer : bouton <strong>Partager</strong> de Safari → « Sur l'écran d'accueil ».
+        <IconShare className="mr-1 inline h-4 w-4 align-[-2px]" /> Pour installer : bouton{' '}
+        <strong>Partager</strong> de Safari → « Sur l'écran d'accueil ».
       </p>
     );
   }
 
   return (
     <Button variant="secondary" className={className} onClick={() => void install()}>
-      ⬇️ Installer l'application
+      <IconDownload className="mr-1 inline h-4 w-4 align-[-2px]" /> Installer l'application
     </Button>
   );
 }

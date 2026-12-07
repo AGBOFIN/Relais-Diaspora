@@ -5,6 +5,7 @@ import { useMyProviderProfile, useProviderOnboarding } from '../lib/hooks';
 import { Button } from '../components/ui/Button';
 import { Card, Tag } from '../components/ui/Card';
 import { Select } from '../components/ui/Field';
+import { IconPaperclip } from '../components/ui/icons';
 import { ApiError } from '../lib/api';
 import { formatDate } from '../lib/format';
 import type { ProviderKind } from '../lib/types';
@@ -112,7 +113,7 @@ export default function ProviderHome() {
             </label>
             <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ligne bg-creme px-4 text-sm text-gris">
               <input type="file" name="fictive_doc" accept="image/*" className="sr-only" />
-              📎 Joindre la pièce fictive (image)
+              <IconPaperclip className="h-4 w-4" /> Joindre la pièce fictive (image)
             </label>
             {error && (
               <p role="alert" className="text-sm font-medium text-red-700">

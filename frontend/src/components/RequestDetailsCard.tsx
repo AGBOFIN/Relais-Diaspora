@@ -1,4 +1,5 @@
 import { Card } from './ui/Card';
+import { IconCalendar, IconCamera, IconFileText, IconReceipt } from './ui/icons';
 import { formatDateTime } from '../lib/format';
 import type { Request } from '../lib/types';
 
@@ -117,23 +118,25 @@ export function RequestDetailsCard({ request }: { request: Request }) {
       )}
 
       {d.receipt_required && (
-        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
-          🧾 Reçu d'achat exigé par le client.
+        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          <IconReceipt className="h-4 w-4 shrink-0" /> Reçu d'achat exigé par le client.
         </p>
       )}
       {d.report_expected && (
-        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
-          📝 Compte rendu exigé par le client après l'intervention.
+        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          <IconFileText className="h-4 w-4 shrink-0" /> Compte rendu exigé par le client après
+          l'intervention.
         </p>
       )}
       {d.report_with_photos && (
-        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
-          📷 Rapport avec photos exigé par le client.
+        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          <IconCamera className="h-4 w-4 shrink-0" /> Rapport avec photos exigé par le client.
         </p>
       )}
       {d.photos_dated && (
-        <p className="mt-3 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
-          📅 Photos datées exigées pour justifier l'avancement du chantier.
+        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-or/15 px-3 py-2 text-xs font-medium text-encre">
+          <IconCalendar className="h-4 w-4 shrink-0" /> Photos datées exigées pour justifier
+          l'avancement du chantier.
         </p>
       )}
     </Card>

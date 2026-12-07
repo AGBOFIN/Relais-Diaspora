@@ -4,6 +4,7 @@ import { useOffers, useRequest, useChooseOffer, useCreateOffer } from '../lib/ho
 import { ApiError } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Card, Tag } from '../components/ui/Card';
+import { IconStar } from '../components/ui/icons';
 import { Input } from '../components/ui/Field';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { ErrorState, EmptyState } from '../components/ui/States';
@@ -86,7 +87,8 @@ export default function RequestOffers() {
                 <div>
                   <p className="font-display font-bold text-encre">{o.provider_pseudonym}</p>
                   <p className="text-sm text-gris">
-                    ★ {o.provider_rating?.toFixed(1) ?? '—'} · délai {formatDelay(o.delay_hours)}
+                    <IconStar filled className="mr-0.5 inline h-3.5 w-3.5 align-[-1px] text-or" />{' '}
+                    {o.provider_rating?.toFixed(1) ?? '—'} · délai {formatDelay(o.delay_hours)}
                   </p>
                   {o.note && <p className="mt-1 text-sm text-encre">« {o.note} »</p>}
                 </div>

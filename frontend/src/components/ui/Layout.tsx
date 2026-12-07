@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Logo } from './Logo';
 
 export interface NavItem {
   to: string;
   label: string;
-  icon: string;
+  icon: ReactNode;
   end?: boolean;
   badge?: number;
 }
@@ -36,7 +37,7 @@ export function Layout({ items }: { items: NavItem[] }) {
                   }`
                 }
               >
-                <span aria-hidden="true" className="text-lg leading-none">
+                <span aria-hidden="true" className="flex leading-none">
                   {item.icon}
                 </span>
                 {item.badge !== undefined && item.badge > 0 && (
