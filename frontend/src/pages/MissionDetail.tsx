@@ -18,7 +18,8 @@ import {
   useSubmitReport,
   useVerifyDeliveryCode,
 } from '../lib/hooks';
-import { ApiError, API_BASE } from '../lib/api';
+import { ApiError, downloadFile } from '../lib/api';
+import { useToast } from '../components/ui/Toast';
 import { useMissionRealtime } from '../lib/useRealtime';
 import { Button } from '../components/ui/Button';
 import { Card, Tag } from '../components/ui/Card';
@@ -87,6 +88,32 @@ function stepsFromMission(
       at: at ? formatDateTime(at) : undefined,
     };
   });
+}
+
+// Bouton de téléchargement du reçu PDF : passe par fetch + Bearer
+// (un <a href> nu n'enverrait pas le token → 401 sur la vraie API).
+function ReceiptButton({ paymentId, label }: { paymentId: string; label: string }) {
+  const toast = useToast();
+  const [loading, setLoading] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      loading={loading}
+      className="w-full"
+      onClick={async () => {
+        setLoading(true);
+        try {
+          await downloadFile(`/payments/${paymentId}/receipt`, `recu-${paymentId}.pdf`);
+        } catch (e) {
+          toast(e instanceof ApiError ? e.message : 'Téléchargement impossible', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }}
+    >
+      <IconReceipt className="h-4 w-4" /> {label}
+    </Button>
+  );
 }
 
 export default function MissionDetail() {
@@ -379,15 +406,11 @@ export default function MissionDetail() {
               {paymentsList
                 .filter((p) => p.state === 'cloture')
                 .map((p) => (
-                  <a
+                  <ReceiptButton
                     key={p.id}
-                    href={`${API_BASE}/payments/${p.id}/receipt`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
-                  >
-                    Reçu{p.milestone_label ? ` — ${p.milestone_label}` : ''}
-                  </a>
+                    paymentId={p.id}
+                    label={`Reçu${p.milestone_label ? ` — ${p.milestone_label}` : ''}`}
+                  />
                 ))}
             </div>
           ) : (
@@ -424,14 +447,7 @@ export default function MissionDetail() {
                   </Button>
                 )}
               {payment?.state === 'cloture' && (
-                <a
-                  href={`${API_BASE}/payments/${payment.id}/receipt`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
-                >
-                  Télécharger le reçu
-                </a>
+                <ReceiptButton paymentId={payment.id} label="Télécharger le reçu" />
               )}
             </>
           )}

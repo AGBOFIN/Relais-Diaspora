@@ -64,3 +64,33 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+// Télécharge un fichier binaire (reçu PDF…) avec le Bearer token.
+// Un <a href> simple n'enverrait pas l'en-tête Authorization → 401 sur la vraie API.
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const token = getToken();
+  const headers: Record<string, string> = { Accept: '*/*' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (!res.ok) {
+    let message = `Erreur ${res.status}`;
+    try {
+      const data = (await res.json()) as { message?: string } | null;
+      if (data?.message) message = data.message;
+    } catch {
+      // Réponse non JSON : on garde le message générique.
+    }
+    throw new ApiError(res.status, message);
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
