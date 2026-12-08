@@ -25,6 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $id
  * @property string $pseudonym
  * @property string $email
+ * @property string|null $pending_email
  * @property string|null $phone
  * @property UserRole $role
  * @property UserStatus $status

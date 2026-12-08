@@ -370,3 +370,115 @@ Ce fichier liste les **interprétations** retenues côté backend et les
     Le frontend doit afficher cette erreur de validation sur le
     champ concerné (`details` pour la demande, `note` pour l'offre,
     `comment` pour l'avis, `city` pour le profil).
+
+## LOT 5 — Gestion du profil (PATCH /auth/me, avatar)
+
+Implémenté côté backend conformément au contrat `openapi.yaml`
+(`/auth/me` PATCH, `/auth/me/avatar` POST/DELETE) **plus** l'endpoint
+de service de l'image `GET /users/{user}/avatar` (ajouté au contrat :
+`avatar_url` est une URL signée, il faut bien une route pour la
+servir). Choix et écarts :
+
+1. **`GET /auth/me` renvoie `MeUser`** (User + `email`), pas `User`.
+   Le contrat liste déjà `MeUser` pour cet endpoint (« e-mail visible
+   uniquement pour soi ») : c'est désormais implémenté. Les réponses
+   `Session.user` et les ressources `User` des autres endpoints restent
+   sans e-mail.
+
+2. **Avatar : 2 Mo max, pas 5 Mo.** Le contrat annonce 5 Mo pour
+   `/auth/me/avatar` ; le backend applique **2 Mo** (recommandation
+   produit : une photo de profil n'a pas besoin de plus, et ça limite
+   l'abus d'upload). Le contrat n'a pas été modifié (règle : ajouts
+   uniquement) — à aligner dans une prochaine révision. Le frontend
+   doit afficher l'erreur 422 `avatar` si le fichier dépasse 2 Mo.
+
+3. **`avatar_url` = URL signée temporaire (~5 min)** vers
+   `GET /users/{user}/avatar`, jamais le chemin de stockage. La route
+   exige **à la fois** le jeton Bearer et une signature Laravel
+   (`signed`) ; l'accès est ensuite vérifié par `AvatarAccess` :
+   titulaire, rôle manager/admin, ou partage d'une demande (offre
+   déposée), d'une offre (offre reçue sur sa demande) ou d'une mission.
+   Étranger → 403 ; signature expirée → 403 ; pas de photo → 404.
+   Réponse `image/jpeg` avec `Cache-Control: no-store` (la PWA ne doit
+   pas cacher ces images personnelles).
+
+4. **Changement d'e-mail en deux temps.** `PATCH /auth/me` avec un
+   `email` différent → `pending_email` stocké sur le compte + défi OTP
+   émis **vers la nouvelle adresse** (l'indice `otp_sent_to_hint`
+   montre la nouvelle, masquée). L'ancienne adresse reste utilisable
+   pour login jusqu'à `POST /auth/otp/verify` réussi sur ce défi ;
+   `VerifyAuthChallenge` n'applique `pending_email` que si
+   `challenge.email` correspond (un défi de login ne valide jamais un
+   changement). Un défi plus ancien devient caduc si un second PATCH
+   écrase `pending_email` — limite connue, acceptable.
+
+5. **Pseudonyme et e-mail dans la même requête** : le pseudonyme est
+   appliqué immédiatement même si la réponse est 202 (le changement
+   d'e-mail reste suspendu à l'OTP). Le pseudonyme passe par
+   `ScreenText` (source `profile`) : coordonnées → 422
+   `pseudonym`, comme `city` sur le profil intervenant.
+
+6. **Limitation de débit** : `throttle:profile` (10/min par
+   utilisateur+IP) sur PATCH /auth/me et POST/DELETE avatar — non
+   précisé dans le contrat (qui n'exige 429 que sur login/OTP).
+
+7. **Re-encodage avatar** : toute image est décodée, recadrée en carré
+   centré et ré-encodée en **JPEG 512×512** (qualité 85) — les PNG/WebP
+   ressortent en JPEG. EXIF/GPS supprimés par construction (GD ne
+   ré-écrit pas les métadonnées). Nom de fichier aléatoire UUID sur le
+   disque `private`, ancien fichier supprimé au remplacement.
+
+---
+
+## LOT 6 — DELETE /auth/me (suppression de compte)
+
+Le contrat prévoit `DELETE /api/v1/auth/me` → 204, refus 409 « tant
+qu'une mission est en cours ou une demande est publiée ». Implémenté
+dans `DeleteAccount` + `AuthController::destroy`, sous
+`throttle:profile`.
+
+1. **Anonymisation, pas suppression de ligne.** Toutes les FK
+   utilisateur sont `cascadeOnDelete` : détruire la ligne effacerait
+   les missions, paiements, messages et avis de l'AUTRE partie au
+   marché. On efface donc les données personnelles et on pseudonymise :
+   pseudonyme → « Utilisateur supprimé » (visible dans l'historique et
+   les avis), e-mail → alias unique `supprime-{uuid}@deleted.local`,
+   téléphone/pending_email → null, mot de passe → aléatoire, tous les
+   jetons Sanctum révoqués. Le compte ne peut plus se connecter ni
+   apparaître avec de données personnelles, mais les enregistrements
+   transactionnels des deux parties restent intèges (comptabilité,
+   preuves, litiges).
+
+2. **Données liées effacées** : avatar (fichier + chemin), profil
+   intervenant (`ProviderProfile` + document `fictive_doc_path`),
+   défis OTP et abonnements push. `email_verified_at` est CONSERVÉ :
+   `PruneUnverifiedUsers` supprimerait la ligne anonymisée
+   (`created_at` > 24 h) et ses cascades détruiraient l'historique
+   partagé — la ligne anonymisée doit survivre.
+
+3. **Périmètre du 409** : mission « en cours » = tout statut hors
+   `confirmee`/`annulee` (attribuée → litige inclus), côté client OU
+   fournisseur ; « demande publiée » = `requests.status = published`
+   côté client uniquement (les offres d'un fournisseur ne bloquent pas :
+   une offre `proposed` est retirable mais le contrat ne l'exige pas —
+   elle reste visible, rattachée au compte anonymisé).
+
+## LOT 7 — Correction `GET /api/v1/payments` (forme de réponse)
+
+Le contrat prévoit `GET /payments?mission_id=…` → `{ data: Payment[] }`
+(tableau : un paiement par jalon possible pour les missions
+« construction », `milestone_index`/`milestone_label` dans le schéma).
+
+L'implémentation initiale renvoyait un `Payment` simple (404 si absent) :
+le frontend (`usePayments` → `select: d.data`) recevait `undefined` et
+la section paiement de MissionDetail était vide — y compris le bouton
+« Reçu ». Corrigé : la route renvoie désormais
+`{ data: [...] }` (collection, `PaymentResource::collection`), 404
+seulement si la liste est vide, autorisation `view` vérifiée sur
+chaque paiement.
+
+Écart restant connu : les colonnes `milestone_index` /
+`milestone_label` du schéma `Payment` n'existent pas en base
+(`payments.mission_id` est UNIQUE — un seul paiement par mission) et
+`InitiatePaymentRequest` ne valide pas `milestone_index`. À traiter
+dans un lot « jalons construction » si le besoin est confirmé.

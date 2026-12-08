@@ -136,7 +136,8 @@ test('GET /payments?mission_id : participants seulement', function () {
     withToken($this, $providerToken)
         ->getJson("/api/v1/payments?mission_id={$mission->id}")
         ->assertOk()
-        ->assertJsonPath('state', 'attente_fonds');
+        ->assertJsonPath('data.0.state', 'attente_fonds')
+        ->assertJsonPath('data.0.mission_id', $mission->id);
 
     // Tiers → 403.
     withToken($this, $otherToken)

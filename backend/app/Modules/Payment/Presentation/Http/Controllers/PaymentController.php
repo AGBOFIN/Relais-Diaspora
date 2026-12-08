@@ -39,23 +39,27 @@ class PaymentController
         );
     }
 
-    /** GET /payments?mission_id=… → Payment 200 | 404 | 403 */
+    /** GET /payments?mission_id=… → { data: Payment[] } 200 | 404 | 403 */
     public function show(HttpRequest $request): JsonResponse
     {
         $missionId = $request->validate([
             'mission_id' => ['required', 'uuid'],
         ])['mission_id'];
 
-        $payment = Payment::where('mission_id', $missionId)->first();
-        if ($payment === null) {
+        // Contrat : tableau sous `data` (un paiement par jalon possible
+        // pour les missions « construction » — actuellement 0 ou 1).
+        $payments = Payment::where('mission_id', $missionId)->get();
+        if ($payments->isEmpty()) {
             throw new HttpException(404, 'Aucun paiement pour cette mission.');
         }
 
-        Gate::authorize('view', $payment);
+        foreach ($payments as $payment) {
+            Gate::authorize('view', $payment);
+        }
 
-        return response()->json(
-            PaymentResource::make($payment)->resolve($request),
-        );
+        return response()->json([
+            'data' => PaymentResource::collection($payments)->resolve($request),
+        ]);
     }
 
     /** POST /payments/{payment}/confirm → Payment 200 | 422 */

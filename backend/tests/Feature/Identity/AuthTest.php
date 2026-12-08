@@ -254,7 +254,7 @@ test('logout révoque le jeton (204 puis 401 sur /me)', function () {
         ->assertUnauthorized();
 });
 
-test('me renvoie l\'utilisateur sans email ni téléphone', function () {
+test('me renvoie MeUser : email visible pour soi, jamais le téléphone', function () {
     [$user] = registerAndVerify($this);
     $plain = $user->createToken('test')->plainTextToken;
 
@@ -263,9 +263,13 @@ test('me renvoie l\'utilisateur sans email ni téléphone', function () {
         ->assertOk()
         ->json();
 
+    // Schéma MeUser du contrat : User + email (le titulaire voit sa propre
+    // adresse, nécessaire au formulaire de profil).
     expect(array_keys($me))->toEqualCanonicalizing([
-        'id', 'pseudonym', 'role', 'status', 'avatar_url', 'rating_avg',
-    ]);
+        'id', 'pseudonym', 'role', 'status', 'avatar_url', 'rating_avg', 'email',
+    ])
+        ->and($me['email'])->toBe($user->email)
+        ->and($me['phone'] ?? null)->toBeNull();
 });
 
 test('les routes protégées refusent les anonymes (401)', function () {

@@ -87,6 +87,13 @@ class AppServiceProvider extends ServiceProvider
                 ->by('chat|'.$request->user()?->id.'|'.$request->ip());
         });
 
+        // Profil : PATCH /auth/me + avatar (upload/suppression) — anti
+        // brute-force sur le pseudonyme et anti-upload en boucle.
+        RateLimiter::for('profile', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('profile|'.$request->user()?->id.'|'.$request->ip());
+        });
+
         // Middleware « role:manager,admin » utilisé par les endpoints /manager/*.
         $this->app['router']->aliasMiddleware('role', EnsureRole::class);
 
