@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Identity\Presentation\Http\Controllers\AuthController;
+use App\Modules\Identity\Presentation\Http\Controllers\AvatarController;
 use App\Modules\Identity\Presentation\Http\Controllers\ManagerProviderProfileController;
 use App\Modules\Identity\Presentation\Http\Controllers\ManagerUserController;
 use App\Modules\Identity\Presentation\Http\Controllers\ProviderProfileController;
@@ -27,6 +28,23 @@ Route::post('/auth/otp/resend', [AuthController::class, 'resendOtp'])
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+
+    // Gestion du profil (tous rôles) — limitation de débit anti-abus.
+    Route::patch('/auth/me', [AuthController::class, 'updateMe'])
+        ->middleware('throttle:profile');
+    // Suppression de compte : anonymisation définitive (loi 2019-014).
+    Route::delete('/auth/me', [AuthController::class, 'destroy'])
+        ->middleware('throttle:profile');
+    Route::post('/auth/me/avatar', [AuthController::class, 'uploadAvatar'])
+        ->middleware('throttle:profile');
+    Route::delete('/auth/me/avatar', [AuthController::class, 'deleteAvatar'])
+        ->middleware('throttle:profile');
+
+    // Photo de profil : URL signée temporaire uniquement (avatar_url des
+    // ressources User). Signature expirée → 403 ; étranger → 403.
+    Route::get('/users/{user}/avatar', [AvatarController::class, 'show'])
+        ->middleware(['signed'])
+        ->name('users.avatar');
 
     // Profil intervenant : seul un compte « provider » peut le déclarer (403 sinon).
     Route::post('/providers/me/profile', [ProviderProfileController::class, 'store'])

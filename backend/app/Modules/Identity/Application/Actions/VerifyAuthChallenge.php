@@ -47,12 +47,25 @@ class VerifyAuthChallenge
         $challenge->forceFill(['consumed_at' => now()])->save();
 
         $user = $challenge->user;
+
+        // Changement d'e-mail en attente (PATCH /auth/me) : le défi ne
+        // l'applique que si son adresse correspond à `pending_email` —
+        // un défi de login (ancienne adresse) ne valide jamais le changement.
+        $pendingEmail = $user->pending_email;
+        $applyPendingEmail = is_string($pendingEmail)
+            && $pendingEmail !== ''
+            && mb_strtolower($challenge->email) === mb_strtolower($pendingEmail);
+
         $user->forceFill([
             'email_verified_at' => $user->email_verified_at ?? now(),
             // Un intervenant reste « pending » tant que son profil n'est pas validé.
             'status' => $user->role === UserRole::Provider
                 ? UserStatus::Pending
                 : UserStatus::Active,
+            ...($applyPendingEmail ? [
+                'email' => $pendingEmail,
+                'pending_email' => null,
+            ] : []),
         ])->save();
 
         // Jeton Sanctum personnel, révocable à la déconnexion (logout).

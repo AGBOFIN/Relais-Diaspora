@@ -45,6 +45,13 @@ services:
   frontend:
     build: ./frontend
     networks: [app]
+    # nginx résout « api » et « reverb » au démarrage : sans ces dépendances,
+    # un cold start fait échouer le conteneur (host not found in upstream).
+    depends_on:
+      api:
+        condition: service_healthy
+      reverb:
+        condition: service_started
     healthcheck:
       # Le conteneur frontend écoute sur 8080 (nginx unprivileged) ;
       # « / » renvoie index.html (200) — suffisant pour le healthcheck.
@@ -57,7 +64,9 @@ services:
     build: ./backend
     user: "1000:1000"
     env_file: .env
-    volumes: ["files:/var/www/storage/app/private"]
+    # Le code vit dans /var/www/html (storage_path) — le volume doit viser
+    # ce chemin exact, sinon les uploads sont perdus à chaque rebuild.
+    volumes: ["files:/var/www/html/storage/app/private"]
     networks: [app, data]
     depends_on:
       postgres:

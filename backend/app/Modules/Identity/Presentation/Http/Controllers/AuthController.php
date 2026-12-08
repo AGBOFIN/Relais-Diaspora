@@ -2,9 +2,13 @@
 
 namespace App\Modules\Identity\Presentation\Http\Controllers;
 
+use App\Modules\Identity\Application\Actions\DeleteAccount;
+use App\Modules\Identity\Application\Actions\DeleteAvatar;
 use App\Modules\Identity\Application\Actions\IssueAuthChallenge;
 use App\Modules\Identity\Application\Actions\RegisterUser;
 use App\Modules\Identity\Application\Actions\ResendAuthChallenge;
+use App\Modules\Identity\Application\Actions\StoreAvatar;
+use App\Modules\Identity\Application\Actions\UpdateMe;
 use App\Modules\Identity\Application\Actions\VerifyAuthChallenge;
 use App\Modules\Identity\Domain\Exceptions\AuthChallengeInvalidException;
 use App\Modules\Identity\Domain\Exceptions\AuthChallengeNotFoundException;
@@ -15,7 +19,10 @@ use App\Modules\Identity\Presentation\Http\Requests\LoginRequest;
 use App\Modules\Identity\Presentation\Http\Requests\OtpResendRequest;
 use App\Modules\Identity\Presentation\Http\Requests\OtpVerifyRequest;
 use App\Modules\Identity\Presentation\Http\Requests\RegisterRequest;
+use App\Modules\Identity\Presentation\Http\Requests\StoreAvatarRequest;
+use App\Modules\Identity\Presentation\Http\Requests\UpdateMeRequest;
 use App\Modules\Identity\Presentation\Http\Resources\AuthChallengeResource;
+use App\Modules\Identity\Presentation\Http\Resources\MeUserResource;
 use App\Modules\Identity\Presentation\Http\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,11 +116,67 @@ class AuthController
         return response()->noContent();
     }
 
-    /** GET /auth/me → 200 User (sans email ni téléphone) */
+    /**
+     * DELETE /auth/me → 204 (anonymisation définitive) | 409 mission en
+     * cours ou demande publiée | throttle:profile.
+     */
+    public function destroy(Request $request, DeleteAccount $deleteAccount): Response
+    {
+        $deleteAccount->execute($request->user());
+
+        return response()->noContent();
+    }
+
+    /** GET /auth/me → 200 MeUser (email visible pour soi uniquement) */
     public function me(Request $request): JsonResponse
     {
         return response()->json(
-            UserResource::make($request->user())->resolve($request),
+            MeUserResource::make($request->user())->resolve($request),
+        );
+    }
+
+    /**
+     * PATCH /auth/me → 200 MeUser (pseudonyme seul) | 202 AuthChallenge
+     * (changement d'e-mail en attente d'OTP — throttle:profile).
+     */
+    public function updateMe(UpdateMeRequest $request, UpdateMe $updateMe): JsonResponse
+    {
+        $challenge = $updateMe->execute($request->user(), $request->validated());
+
+        if ($challenge !== null) {
+            // 202 : l'e-mail n'est appliqué qu'après POST /auth/otp/verify.
+            return response()->json(
+                AuthChallengeResource::make($challenge)->resolve($request),
+                Response::HTTP_ACCEPTED,
+            );
+        }
+
+        return response()->json(
+            MeUserResource::make($request->user()->fresh())->resolve($request),
+        );
+    }
+
+    /** POST /auth/me/avatar → 200 User (multipart, champ « avatar ») */
+    public function uploadAvatar(
+        StoreAvatarRequest $request,
+        StoreAvatar $storeAvatar,
+    ): JsonResponse {
+        $user = $storeAvatar->execute($request->user(), $request->file('avatar'));
+
+        return response()->json(
+            UserResource::make($user)->resolve($request),
+        );
+    }
+
+    /** DELETE /auth/me/avatar → 200 User | 404 (aucune photo) */
+    public function deleteAvatar(Request $request, DeleteAvatar $deleteAvatar): JsonResponse
+    {
+        if (! $deleteAvatar->execute($request->user())) {
+            return response()->json(['message' => 'Aucune photo de profil à supprimer.'], 404);
+        }
+
+        return response()->json(
+            UserResource::make($request->user()->fresh())->resolve($request),
         );
     }
 }
