@@ -88,7 +88,7 @@ export default function MissionsHome() {
         />
       )}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="stagger flex flex-col gap-3">
         {missions?.map((m) => (
           <li key={m.id}>
             <Link to={`/missions/${m.id}`} className="block">

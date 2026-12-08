@@ -21,6 +21,7 @@ tags:
   - name: providers
   - name: backoffice
   - name: push
+  - name: users
 
 paths:
   /auth/register:
@@ -59,7 +60,15 @@ paths:
   /auth/otp/verify:
     post:
       tags: [auth]
-      summary: Vérification OTP (6 chiffres) puis émission du jeton
+      summary: >
+        Vérification OTP (6 chiffres) puis émission du jeton.
+        Sert aussi à confirmer un changement d'e-mail initié par PATCH /auth/me :
+        le défi porte alors la nouvelle adresse à appliquer avant l'émission.
+      description: >
+        Deux usages : (1) fin du flux login/register ; (2) confirmation d'un
+        changement d'e-mail — le challenge_id renvoyé par PATCH /auth/me avec
+        un champ `email` différent applique le nouvel e-mail puis renvoie la
+        Session de l'utilisateur.
       requestBody:
         required: true
         content:
@@ -102,14 +111,42 @@ paths:
   /auth/me:
     get:
       tags: [auth]
-      summary: Utilisateur courant (sans email ni téléphone)
+      summary: Utilisateur courant (e-mail visible uniquement pour soi)
       security: [{ bearerAuth: [] }]
       responses:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/User' }
+              schema: { $ref: '#/components/schemas/MeUser' }
         '401': { description: Non authentifié }
+    patch:
+      tags: [auth]
+      summary: Modifier son profil (pseudonyme et/ou e-mail)
+      description: >
+        Champs optionnels, au moins un requis. Le pseudonyme est soumis au
+        même filtre anti-coordonnées que les messages (422 sinon).
+        Si `email` diffère de l'adresse actuelle, la réponse est 202 avec un
+        AuthChallenge : l'appelant doit vérifier le code via POST /auth/otp/verify
+        pour appliquer le changement. Sans changement d'e-mail, 200 + MeUser.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Profil mis à jour (pseudonyme seul)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeUser' }
+        '202':
+          description: Changement d'e-mail en attente de vérification OTP
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthChallenge' }
+        '401': { description: Non authentifié }
+        '422': { $ref: '#/components/responses/ValidationError' }
     delete:
       tags: [auth]
       summary: Supprimer son compte (loi togolaise 2019-014)
@@ -121,6 +158,70 @@ paths:
         '204': { description: Compte supprimé }
         '401': { description: Non authentifié }
         '409': { description: Missions en cours ou demandes publiées }
+  /auth/me/avatar:
+    post:
+      tags: [auth]
+      summary: Téléverser sa photo de profil
+      description: >
+        Multipart, champ `avatar` : JPEG, PNG ou WebP, 5 Mo max. Le serveur
+        recadre en carré et ré-encode (EXIF supprimé). Remplace la photo
+        existante.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar: { type: string, format: binary }
+      responses:
+        '200':
+          description: Photo enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Non authentifié }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [auth]
+      summary: Supprimer sa photo de profil (retour aux initiales)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Photo supprimée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Non authentifié }
+        '404': { description: Aucune photo à supprimer }
+
+  /users/{user}/avatar:
+    get:
+      tags: [users]
+      summary: Photo de profil d'un utilisateur
+      description: >
+        Sert l'image depuis un stockage privé. N'est joignable que via une
+        URL signée temporaire (champ `avatar_url` des ressources User,
+        validité ~5 min) : la signature et le jeton Bearer sont exigés.
+        Autorisé : le titulaire, les rôles manager/admin, et les
+        utilisateurs partageant une demande, une offre ou une mission avec
+        lui — sinon 403. Réponse `image/jpeg` avec `Cache-Control: no-store`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: user
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Image JPEG 512×512
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '403': { description: Signature invalide/expirée ou accès refusé }
+        '404': { description: Aucune photo }
 
   /requests:
     get:
@@ -900,6 +1001,29 @@ components:
         rating_avg: { type: number, nullable: true }
         # Jamais email ni téléphone, même pour soi : la SPA les garde hors API.
       additionalProperties: false
+
+    # /auth/me uniquement : le titulaire voit sa propre adresse e-mail.
+    # Jamais exposée dans les listes publiques (requests, missions, offers…).
+    MeUser:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [email]
+          properties:
+            email: { type: string, format: email }
+          additionalProperties: false
+
+    UserUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        pseudonym: { type: string, minLength: 3, maxLength: 40 }
+        email:
+          type: string
+          format: email
+          description: >
+            Si différent de l'adresse actuelle, déclenche une vérification
+            OTP (réponse 202 + AuthChallenge) avant application.
 
     RegisterRequest:
       type: object

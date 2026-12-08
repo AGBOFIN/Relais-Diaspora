@@ -1,0 +1,13 @@
+{
+  "name": "psp-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Simulateur de prestataire de paiement (succès, échec, retard, rejeu) — aucun argent réel.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

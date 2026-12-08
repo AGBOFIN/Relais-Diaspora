@@ -13,3 +13,4 @@ dev.log
 
 # Cache Vite
 .vite/
+.audit/

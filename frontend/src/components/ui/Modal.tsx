@@ -39,8 +39,13 @@ export function Modal({ open, title, onClose, children }: Props) {
       }
     }
     document.addEventListener('keydown', onKey);
+    // Verrouille le défilement de la page derrière (évite le scroll
+    // élastique iOS et le contenu qui bouge sous la modale).
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
       previous?.focus();
     };
   }, [open, onClose]);
@@ -58,7 +63,7 @@ export function Modal({ open, title, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl"
+        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 sm:rounded-2xl"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-encre">{title}</h2>

@@ -286,6 +286,46 @@ export function IconShare({ className }: IconProps) {
   );
 }
 
+// Colis / course : utilisé dans le héros des écrans d'authentification.
+export function IconPackage({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+      <path d="M3.3 7 12 12l8.7-5" />
+      <path d="M12 22V12" />
+    </Svg>
+  );
+}
+
+// Maison / gardiennage.
+export function IconHome({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V21h14V9.5" />
+      <path d="M9 21v-6h6v6" />
+    </Svg>
+  );
+}
+
+// Avion : diaspora, distance.
+export function IconPlane({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+    </Svg>
+  );
+}
+
+// Bulle de discussion : chat de mission.
+export function IconChat({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </Svg>
+  );
+}
+
 export function IconSliders({ className }: IconProps) {
   return (
     <Svg className={className}>

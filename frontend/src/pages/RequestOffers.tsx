@@ -55,7 +55,10 @@ export default function RequestOffers() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to={isClient ? '/missions' : '/demandes'} className="text-sm font-semibold text-vert">
+        <Link
+          to={isClient ? '/missions' : '/demandes'}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-vert"
+        >
           ← Retour
         </Link>
         <h1 className="mt-1 font-display text-2xl font-bold text-encre">
@@ -79,7 +82,7 @@ export default function RequestOffers() {
         />
       )}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="stagger flex flex-col gap-3">
         {offers?.map((o) => (
           <li key={o.id}>
             <Card className="flex flex-col gap-3">
@@ -118,7 +121,10 @@ export default function RequestOffers() {
       </ul>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+        <p
+          role="alert"
+          className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
           {error}
         </p>
       )}
@@ -158,7 +164,7 @@ export default function RequestOffers() {
               maxLength={1000}
             />
             {offerError && (
-              <p role="alert" className="text-sm font-medium text-red-700">
+              <p role="alert" className="animate-shake text-sm font-medium text-red-700">
                 {offerError}
               </p>
             )}

@@ -35,7 +35,11 @@ export default function Notifications() {
     if (n.link) navigate(n.link);
   }
 
+  const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+  const pushSupported = vapidKey !== undefined && vapidKey !== '';
+
   async function enablePush() {
+    if (!pushSupported) return;
     setPushState('busy');
     try {
       const perm = await Notification.requestPermission();
@@ -44,22 +48,12 @@ export default function Notifications() {
         setPushState('idle');
         return;
       }
-      const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-      let subscription: { endpoint: string; keys?: Record<string, string> };
-      if (vapidKey && 'serviceWorker' in navigator && 'PushManager' in window) {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: vapidKey,
-        });
-        subscription = sub.toJSON() as typeof subscription;
-      } else {
-        // Démo sans VAPID : endpoint factice accepté par le mock.
-        subscription = {
-          endpoint: 'https://push.example.test/demo-subscription',
-          keys: { p256dh: 'demo', auth: 'demo' },
-        };
-      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidKey,
+      });
+      const subscription = sub.toJSON() as { endpoint: string; keys?: Record<string, string> };
       await api('/push/subscriptions', { method: 'POST', body: subscription });
       setPushState('done');
     } catch {
@@ -92,7 +86,13 @@ export default function Notifications() {
         {permission === 'denied' && (
           <Tag tone="rouge">Notifications bloquées par le navigateur</Tag>
         )}
-        {permission !== 'granted' && permission !== 'denied' && (
+        {!pushSupported && (
+          <p className="text-xs text-gris">
+            Les notifications push ne sont pas configurées sur cet environnement — les
+            notifications in-app restent disponibles ci-dessous.
+          </p>
+        )}
+        {pushSupported && permission !== 'granted' && permission !== 'denied' && (
           <Button size="md" loading={pushState === 'busy'} onClick={() => void enablePush()}>
             Activer les notifications
           </Button>
@@ -112,7 +112,7 @@ export default function Notifications() {
       ) : !items?.length ? (
         <EmptyState title="Aucune notification" />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="stagger flex flex-col gap-2">
           {items.map((n) => (
             <li key={n.id}>
               <Card

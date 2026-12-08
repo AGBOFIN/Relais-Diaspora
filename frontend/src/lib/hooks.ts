@@ -9,6 +9,7 @@ import type {
   AppNotification,
   AuthChallenge,
   CallToken,
+  User,
   Dispute,
   Message,
   Mission,
@@ -475,6 +476,39 @@ export function useProviderOnboarding() {
     mutationFn: (form: FormData) =>
       api<ProviderProfile>('/providers/me/profile', { method: 'POST', body: form }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['provider-me'] }),
+  });
+}
+
+// PATCH /auth/me : pseudonyme et/ou e-mail. Si l'e-mail change, le backend
+// répond 202 + AuthChallenge (OTP à vérifier via /auth/otp/verify) ; sinon 200 User.
+export function useUpdateMe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { pseudonym?: string; email?: string }) =>
+      api<User | AuthChallenge>('/auth/me', { method: 'PATCH', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+}
+
+export function useUploadAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const { prepareAvatar } = await import('./image');
+      const prepared = await prepareAvatar(file);
+      const form = new FormData();
+      form.append('avatar', prepared);
+      return api<User>('/auth/me/avatar', { method: 'POST', body: form });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+}
+
+export function useDeleteAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<User>('/auth/me/avatar', { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
   });
 }
 

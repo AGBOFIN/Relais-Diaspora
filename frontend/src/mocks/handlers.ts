@@ -27,14 +27,20 @@ function userFromRequest(request: Request): StoredUser | null {
 }
 
 function publicUser(u: StoredUser) {
-  // Règle n°1 : jamais email ni téléphone exposés.
+  // Règle n°1 : jamais email ni téléphone exposés (avatar_url est public).
   return {
     id: u.id,
     pseudonym: u.pseudonym,
     role: u.role,
     status: u.status,
+    avatar_url: u.avatar_url ?? null,
     rating_avg: u.role === 'provider' ? ratingForProvider(u.id) : null,
   };
+}
+
+// /auth/me : le compte courant voit en plus son propre e-mail.
+function meUser(u: StoredUser) {
+  return { ...publicUser(u), email: u.email };
 }
 
 // Adresse exacte d'une maison : masquée tant que l'annonce est publiée
@@ -292,6 +298,16 @@ export const handlers = [
     }
 
     db.challenges.delete(body.challenge_id);
+    // Changement d'e-mail : le défi porte le nouveau mail à appliquer.
+    if (challenge.pending_email_change) {
+      const pending = challenge.pending_email_change;
+      const target = db.users.get(pending.user_id);
+      if (!target) return json({ message: 'Compte introuvable.' }, 401);
+      target.email = pending.new_email;
+      const token = `demo-token-${target.id}`;
+      db.tokens.set(token, target.id);
+      return json({ token, token_type: 'Bearer', user: meUser(target) });
+    }
     // Retrouver l'utilisateur par e-mail (login) ou créer au register.
     let user = [...db.users.values()].find((u) => u.email === challenge.email);
     if (!user) {
@@ -335,7 +351,68 @@ export const handlers = [
   http.get(`${API}/auth/me`, ({ request }) => {
     const user = userFromRequest(request);
     if (!user) return json({ message: 'Non authentifié.' }, 401);
-    return json(publicUser(user));
+    return json(meUser(user));
+  }),
+
+  // PATCH /auth/me : pseudonyme et/ou e-mail. Changer l'e-mail renvoie
+  // 202 + AuthChallenge (OTP à vérifier via /auth/otp/verify).
+  http.patch(`${API}/auth/me`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const body = (await request.json()) as { pseudonym?: string; email?: string };
+    const errors: Record<string, string[]> = {};
+    if (body.pseudonym !== undefined) {
+      if (body.pseudonym.trim().length < 3) errors.pseudonym = ['3 caractères minimum.'];
+      else if (detectContact(body.pseudonym).blocked)
+        errors.pseudonym = ['Coordonnées interdites dans le pseudonyme.'];
+    }
+    if (body.email !== undefined && !body.email.includes('@'))
+      errors.email = ['E-mail invalide.'];
+    if (Object.keys(errors).length) return validation(errors);
+
+    if (body.pseudonym !== undefined) user.pseudonym = body.pseudonym.trim();
+    if (body.email !== undefined && body.email !== user.email) {
+      const challengeId = uuid();
+      db.challenges.set(challengeId, {
+        id: challengeId,
+        email: body.email,
+        code: OTP_CODE,
+        attempts_left: 5,
+        expires_at: Date.now() + 10 * 60_000,
+        pending_email_change: { user_id: user.id, new_email: body.email },
+      });
+      return json(
+        {
+          challenge_id: challengeId,
+          otp_sent_to_hint: body.email.replace(/^(.{1}).*(@.*)$/, '$1***$2'),
+          expires_in: 600,
+          attempts_left: 5,
+          simulated_code: OTP_CODE,
+        },
+        202,
+      );
+    }
+    return json(meUser(user));
+  }),
+
+  // Avatar : upload (multipart, champ « avatar ») et suppression.
+  http.post(`${API}/auth/me/avatar`, async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    const form = await request.formData();
+    const file = form.get('avatar');
+    if (!(file instanceof File)) return validation({ avatar: ['Image requise.'] });
+    // Mock : pas de stockage réel, on renvoie un data-URI 1×1 valide.
+    user.avatar_url =
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    return json(meUser(user));
+  }),
+
+  http.delete(`${API}/auth/me/avatar`, ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return json({ message: 'Non authentifié.' }, 401);
+    user.avatar_url = null;
+    return json(meUser(user));
   }),
 
   // Suppression de compte (loi togolaise 2019-014) : irréversible.

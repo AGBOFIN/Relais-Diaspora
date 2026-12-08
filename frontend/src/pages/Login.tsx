@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AuthLayout } from '../components/ui/Layout';
+import { AuthScaffold } from '../components/ui/AuthScaffold';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
+import { OtpInput } from '../components/ui/OtpInput';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { AuthChallenge } from '../lib/types';
@@ -71,9 +72,9 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
+    <AuthScaffold>
       {!challenge ? (
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <form onSubmit={onSubmit} className="stagger flex flex-col gap-4">
           <h2 className="font-display text-xl font-bold text-encre">Connexion</h2>
           <Input
             label="E-mail"
@@ -95,7 +96,7 @@ export default function Login() {
           {error && (
             <p
               role="alert"
-              className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
             >
               {error}
             </p>
@@ -105,13 +106,12 @@ export default function Login() {
           </Button>
           <p className="text-center text-sm text-gris">
             Pas encore de compte ?{' '}
-            <Link to="/inscription" className="font-semibold text-vert underline">
+            <Link
+              to="/inscription"
+              className="inline-flex min-h-11 items-center font-semibold text-vert underline"
+            >
               S'inscrire
             </Link>
-          </p>
-          <p className="text-center text-xs text-gris">
-            Démo : client@demo.test · livreur@demo.test · responsable@demo.test · admin@demo.test —
-            mot de passe <code>Demo#2026</code>, code OTP <code>000000</code>
           </p>
         </form>
       ) : (
@@ -123,7 +123,7 @@ export default function Login() {
           onResend={() => void onResend()}
         />
       )}
-    </AuthLayout>
+    </AuthScaffold>
   );
 }
 
@@ -145,9 +145,13 @@ export function OtpStep({
     <div className="flex flex-col gap-4">
       <h2 className="font-display text-xl font-bold text-encre">Vérification</h2>
       <p className="text-sm text-gris">
-        Un code à 6 chiffres a été envoyé à <strong>{challenge.otp_sent_to_hint}</strong>. En démo,
-        le code est{' '}
-        <code className="rounded bg-ligne px-1">{challenge.simulated_code ?? '000000'}</code>.
+        Un code à 6 chiffres a été envoyé à <strong>{challenge.otp_sent_to_hint}</strong>.{' '}
+        {challenge.simulated_code && (
+          <>
+            En environnement de démonstration, le code est{' '}
+            <code className="rounded bg-ligne px-1">{challenge.simulated_code}</code>.
+          </>
+        )}
       </p>
       <form
         onSubmit={(e) => {
@@ -156,23 +160,17 @@ export function OtpStep({
         }}
         className="flex flex-col gap-3"
       >
-        <label htmlFor="otp" className="text-sm font-medium text-encre">
-          Code à 6 chiffres
-        </label>
-        <input
-          id="otp"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-          className="w-full rounded-xl border border-ligne bg-white px-4 py-3 text-center font-display text-2xl tracking-[0.5em]"
-          placeholder="••••••"
+        <OtpInput
+          length={6}
+          disabled={loading}
+          invalid={!!error}
+          onChange={setCode}
+          onComplete={setCode}
         />
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+            className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
           >
             {error}
           </p>
