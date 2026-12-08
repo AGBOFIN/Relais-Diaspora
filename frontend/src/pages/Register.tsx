@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AuthLayout } from '../components/ui/Layout';
+import { AuthScaffold } from '../components/ui/AuthScaffold';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
+import { IconClipboardList, IconPackage } from '../components/ui/icons';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { AuthChallenge } from '../lib/types';
@@ -79,7 +80,8 @@ export default function Register() {
 
   if (challenge) {
     return (
-      <AuthLayout>
+      <AuthScaffold>
+        <StepIndicator current={2} />
         <OtpStep
           challenge={challenge}
           loading={loading}
@@ -87,29 +89,35 @@ export default function Register() {
           onVerify={(c) => void onVerify(c)}
           onResend={() => void onResend()}
         />
-      </AuthLayout>
+      </AuthScaffold>
     );
   }
 
   return (
-    <AuthLayout>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <AuthScaffold>
+      <StepIndicator current={1} />
+      <form onSubmit={onSubmit} className="stagger mt-4 flex flex-col gap-4">
         <h2 className="font-display text-xl font-bold text-encre">Créer un compte</h2>
 
-        <fieldset className="flex gap-2">
+        <fieldset className="stagger flex gap-2">
           <legend className="mb-1 text-sm font-medium text-encre">Je suis…</legend>
           {(
             [
-              ['client', 'Un client (je commande)'],
-              ['provider', "Un intervenant (j'exécute)"],
+              ['client', 'Un client', 'Je commande courses et services', IconPackage],
+              [
+                'provider',
+                'Un intervenant',
+                "J'exécute les missions",
+                IconClipboardList,
+              ],
             ] as const
-          ).map(([value, label]) => (
+          ).map(([value, label, hint, Icon]) => (
             <label
               key={value}
-              className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold ${
+              className={`flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2 text-center transition-all duration-200 active:scale-[0.98] ${
                 form.role_hint === value
-                  ? 'border-vert bg-vert/10 text-vert'
-                  : 'border-ligne bg-white text-gris'
+                  ? 'border-orange bg-orange-doux shadow-soft'
+                  : 'border-ligne bg-white text-gris hover:border-gris-clair'
               }`}
             >
               <input
@@ -120,7 +128,15 @@ export default function Register() {
                 onChange={() => setForm((f) => ({ ...f, role_hint: value }))}
                 className="sr-only"
               />
-              {label}
+              <Icon
+                className={`h-5 w-5 ${form.role_hint === value ? 'text-orange' : 'text-gris'}`}
+              />
+              <span
+                className={`text-sm font-bold ${form.role_hint === value ? 'text-orange-fonce' : ''}`}
+              >
+                {label}
+              </span>
+              <span className="text-[11px] leading-tight opacity-80">{hint}</span>
             </label>
           ))}
         </fieldset>
@@ -188,7 +204,7 @@ export default function Register() {
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+            className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
           >
             {error}
           </p>
@@ -199,11 +215,55 @@ export default function Register() {
         </Button>
         <p className="text-center text-sm text-gris">
           Déjà inscrit ?{' '}
-          <Link to="/connexion" className="font-semibold text-vert underline">
+          <Link
+            to="/connexion"
+            className="inline-flex min-h-11 items-center font-semibold text-vert underline"
+          >
             Se connecter
           </Link>
         </p>
       </form>
-    </AuthLayout>
+    </AuthScaffold>
+  );
+}
+
+// Indicateur d'étapes de l'inscription : 1 = formulaire, 2 = code OTP.
+function StepIndicator({ current }: { current: 1 | 2 }) {
+  const steps = ['Compte', 'Vérification'];
+  return (
+    <ol className="flex items-center gap-2" aria-label="Étapes de l'inscription">
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const active = n === current;
+        const done = n < current;
+        return (
+          <li key={label} className="flex flex-1 items-center gap-2">
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                done
+                  ? 'bg-vert text-white'
+                  : active
+                    ? 'bg-orange text-white'
+                    : 'bg-ligne text-gris'
+              }`}
+              aria-current={active ? 'step' : undefined}
+            >
+              {done ? '✓' : n}
+            </span>
+            <span
+              className={`text-xs font-semibold ${active ? 'text-encre' : 'text-gris'}`}
+            >
+              {label}
+            </span>
+            {i < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`h-0.5 flex-1 rounded-full ${done ? 'bg-vert' : 'bg-ligne'}`}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

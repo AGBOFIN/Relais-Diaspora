@@ -11,10 +11,10 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-vert text-white hover:bg-vert-fonce disabled:bg-gris/50',
-  secondary: 'bg-white text-vert border border-vert/30 hover:bg-vert/5 disabled:text-gris/50',
-  ghost: 'text-vert hover:bg-vert/5 disabled:text-gris/50',
-  danger: 'bg-red-700 text-white hover:bg-red-800 disabled:bg-gris/50',
+  primary: 'bg-vert text-white hover:bg-vert-fonce disabled:bg-gris-clair',
+  secondary: 'bg-white text-vert border border-vert/30 hover:bg-vert/5 disabled:text-gris-clair',
+  ghost: 'text-vert hover:bg-vert/5 disabled:text-gris-clair',
+  danger: 'bg-red-700 text-white hover:bg-red-800 disabled:bg-gris-clair',
   gold: 'bg-or text-encre hover:brightness-95 disabled:bg-ligne disabled:text-gris',
 };
 
@@ -37,7 +37,7 @@ export function Button({
       type="button"
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none ${variants[variant]} ${sizes[size]} ${className}`}
       {...rest}
     >
       {loading && (

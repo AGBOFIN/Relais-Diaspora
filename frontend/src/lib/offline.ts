@@ -72,6 +72,17 @@ export async function removeQueuedAction(id: string): Promise<void> {
   await store.delete('queue', id);
 }
 
+/**
+ * Vide tout le stockage hors ligne (missions en cache + file
+ * d'attente). Appelé à la déconnexion : les données d'un compte ne
+ * doivent jamais rester lisibles pour le suivant sur le même appareil.
+ */
+export async function clearOfflineData(): Promise<void> {
+  const store = await db();
+  const tx = store.transaction(['missions', 'queue'], 'readwrite');
+  await Promise.all([tx.objectStore('missions').clear(), tx.objectStore('queue').clear(), tx.done]);
+}
+
 export async function bumpQueuedAction(id: string): Promise<void> {
   const store = await db();
   const tx = store.transaction('queue', 'readwrite');

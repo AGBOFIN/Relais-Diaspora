@@ -9,7 +9,7 @@ export function Card({
   className?: string;
   onClick?: () => void;
 }) {
-  const cls = `rounded-2xl border border-ligne bg-white p-4 text-left shadow-sm ${className}`;
+  const cls = `animate-fade-up rounded-2xl border border-ligne bg-white p-4 text-left shadow-soft ${className}`;
   if (onClick) {
     return (
       <button type="button" onClick={onClick} className={`${cls} w-full cursor-pointer`}>

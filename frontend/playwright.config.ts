@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.PW_BASE_URL ?? 'http://localhost:5173',
     trace: 'retain-on-failure',
+    // Les animations CSS respectent prefers-reduced-motion : les tests
+    // e2e s'exécutent sans aucune animation (déterministe).
+    contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [
     { name: 'mobile', use: { ...devices['Pixel 7'] } },

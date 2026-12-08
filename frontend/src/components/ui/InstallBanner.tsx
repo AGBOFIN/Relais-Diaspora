@@ -36,7 +36,7 @@ export function InstallBanner() {
     <div
       role="dialog"
       aria-label="Installer l'application"
-      className="fixed inset-x-0 bottom-16 z-50 mx-auto flex w-full max-w-lg items-center justify-between gap-3 border-t border-or/50 bg-white px-4 py-3 shadow-lg"
+      className="fixed inset-x-3 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-ligne bg-white/95 px-4 py-3 shadow-[0_10px_35px_-12px_rgb(18_48_42/0.3)] backdrop-blur-xl"
     >
       <p className="text-sm text-encre">
         <strong>Installer Relais Diaspora</strong> pour un accès rapide, même hors connexion.
