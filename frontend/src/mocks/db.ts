@@ -26,6 +26,8 @@ export interface OtpChallenge {
   code: string;
   attempts_left: number;
   expires_at: number;
+  // Changement d'e-mail en attente de vérification OTP.
+  pending_email_change?: { user_id: string; new_email: string };
   // Données d'inscription en attente de vérification OTP.
   registration?: {
     pseudonym: string;

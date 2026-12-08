@@ -18,7 +18,7 @@ import {
   useSubmitReport,
   useVerifyDeliveryCode,
 } from '../lib/hooks';
-import { ApiError, API_BASE } from '../lib/api';
+import { ApiError, downloadAuthenticated } from '../lib/api';
 import { useMissionRealtime } from '../lib/useRealtime';
 import { Button } from '../components/ui/Button';
 import { Card, Tag } from '../components/ui/Card';
@@ -40,6 +40,7 @@ import {
 } from '../components/ui/icons';
 import { Input, Select, Textarea } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
+import { SuccessCheck } from '../components/ui/SuccessCheck';
 import { formatXof, formatDateTime } from '../lib/format';
 import { isAcceptedImage, MAX_IMAGE_BYTES } from '../lib/image';
 import { requestTypeLabel } from './MissionsHome';
@@ -220,7 +221,11 @@ export default function MissionDetail() {
       );
     }
     if (payment.state === 'cloture') {
-      return <Tag tone="vert">Paiement clôturé · {formatXof(payment.amount_xof)}</Tag>;
+      return (
+        <div className="flex items-center gap-3">
+          <SuccessCheck label={`Paiement clôturé · ${formatXof(payment.amount_xof)}`} />
+        </div>
+      );
     }
     if (payment.state === 'litige') {
       return <Tag tone="rouge">Litige en cours de traitement</Tag>;
@@ -232,7 +237,10 @@ export default function MissionDetail() {
     <div className="flex flex-col gap-5">
       {/* En-tête */}
       <div>
-        <Link to="/missions" className="text-sm font-semibold text-vert">
+        <Link
+          to="/missions"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-vert"
+        >
           ← Retour
         </Link>
         <h1 className="mt-1 font-display text-xl font-bold text-encre">{mission.title}</h1>
@@ -379,15 +387,21 @@ export default function MissionDetail() {
               {paymentsList
                 .filter((p) => p.state === 'cloture')
                 .map((p) => (
-                  <a
+                  <button
                     key={p.id}
-                    href={`${API_BASE}/payments/${p.id}/receipt`}
-                    target="_blank"
-                    rel="noreferrer"
+                    type="button"
+                    onClick={() =>
+                      downloadAuthenticated(
+                        `/payments/${p.id}/receipt`,
+                        `recu-${p.milestone_label ?? p.id}.pdf`,
+                      ).catch((e) =>
+                        setActionError(e instanceof ApiError ? e.message : 'Reçu indisponible.'),
+                      )
+                    }
                     className="inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
                   >
                     Reçu{p.milestone_label ? ` — ${p.milestone_label}` : ''}
-                  </a>
+                  </button>
                 ))}
             </div>
           ) : (
@@ -424,14 +438,20 @@ export default function MissionDetail() {
                   </Button>
                 )}
               {payment?.state === 'cloture' && (
-                <a
-                  href={`${API_BASE}/payments/${payment.id}/receipt`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadAuthenticated(
+                      `/payments/${payment.id}/receipt`,
+                      `recu-${payment.id}.pdf`,
+                    ).catch((e) =>
+                      setActionError(e instanceof ApiError ? e.message : 'Reçu indisponible.'),
+                    )
+                  }
                   className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-vert px-4 text-sm font-semibold text-vert hover:bg-vert/5"
                 >
                   Télécharger le reçu
-                </a>
+                </button>
               )}
             </>
           )}
@@ -488,7 +508,7 @@ export default function MissionDetail() {
             </div>
           </form>
           {codeError && (
-            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+            <p role="alert" className="animate-shake mt-2 text-sm font-medium text-red-700">
               {codeError}
             </p>
           )}
@@ -705,7 +725,7 @@ export default function MissionDetail() {
           {messages?.map((msg) => (
             <li
               key={msg.id}
-              className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+              className={`max-w-[85%] animate-bubble rounded-2xl px-3 py-2 text-sm ${
                 msg.is_mine ? 'self-end bg-vert text-white' : 'self-start bg-creme text-encre'
               }`}
             >
@@ -746,14 +766,17 @@ export default function MissionDetail() {
           </Button>
         </form>
         {chatError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+          <p role="alert" className="animate-shake mt-2 text-sm font-medium text-red-700">
             {chatError}
           </p>
         )}
       </Card>
 
       {actionError && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+        <p
+          role="alert"
+          className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
           {actionError}
         </p>
       )}

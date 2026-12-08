@@ -163,7 +163,7 @@ function AlertsTab() {
                 {a.status === 'open' && (
                   <Button
                     variant="secondary"
-                    className="!px-3 !py-1 text-xs"
+                    className="min-h-11 !px-3 text-xs"
                     loading={handleAlert.isPending}
                     onClick={() => handleAlert.mutate(a.id)}
                   >

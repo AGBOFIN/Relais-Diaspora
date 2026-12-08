@@ -123,7 +123,10 @@ export default function NewRequest() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/missions" className="text-sm font-semibold text-vert">
+        <Link
+          to="/missions"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-vert"
+        >
           ← Retour
         </Link>
         <h1 className="mt-1 font-display text-2xl font-bold text-encre">Nouvelle demande</h1>
@@ -138,10 +141,10 @@ export default function NewRequest() {
             role="radio"
             aria-checked={type === t.value}
             onClick={() => setType(t.value)}
-            className={`min-h-14 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${
+            className={`min-h-14 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-all duration-200 active:scale-[0.98] ${
               type === t.value
-                ? 'border-vert bg-vert/10 text-vert'
-                : 'border-ligne bg-white text-gris'
+                ? 'border-orange bg-orange-doux text-orange-fonce shadow-soft'
+                : 'border-ligne bg-white text-gris hover:border-gris-clair'
             }`}
           >
             {t.label}
@@ -308,7 +311,7 @@ export default function NewRequest() {
           {error && (
             <p
               role="alert"
-              className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              className="animate-shake rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
             >
               {error}
             </p>

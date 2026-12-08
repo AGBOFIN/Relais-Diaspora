@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './components/ui/Toast';
-import { startMocks } from './mocks/browser';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -15,7 +14,12 @@ const queryClient = new QueryClient({
 });
 
 async function bootstrap() {
-  await startMocks();
+  // MSW : import dynamique + garde DEV → le bundle de production ne
+  // contient ni msw ni les mocks (données de test réservées à Vitest/e2e).
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MSW !== 'false') {
+    const { startMocks } = await import('./mocks/browser');
+    await startMocks();
+  }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

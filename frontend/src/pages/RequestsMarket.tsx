@@ -63,7 +63,7 @@ export default function RequestsMarket({ mine = false }: { mine?: boolean }) {
         />
       )}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="stagger flex flex-col gap-3">
         {requests?.map((r) => (
           <li key={r.id}>
             <Link to={`/demandes/${r.id}/offres`} className="block">

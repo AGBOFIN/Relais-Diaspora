@@ -64,3 +64,28 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+/**
+ * Télécharge un fichier protégé (reçu PDF, etc.) : un <a href> ne peut
+ * pas poser le Bearer → on fetch en blob authentifié puis on déclenche
+ * le téléchargement via une URL objet locale.
+ */
+export async function downloadAuthenticated(path: string, filename: string): Promise<void> {
+  const token = getToken();
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, `Erreur ${response.status}`);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Laisse le temps au navigateur de consommer le blob avant révocation.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}

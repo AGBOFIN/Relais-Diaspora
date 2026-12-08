@@ -10,6 +10,9 @@ export interface User {
   status: UserStatus;
   avatar_url?: string | null;
   rating_avg?: number | null;
+  // E-mail : exposé UNIQUEMENT sur GET/PATCH /auth/me (compte courant).
+  // Les ressources publiques (listes, missions) ne le renvoient jamais.
+  email?: string | null;
 }
 
 export type RequestType = 'course' | 'service' | 'maison' | 'construction';

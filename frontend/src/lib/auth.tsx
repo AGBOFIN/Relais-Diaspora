@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api';
+import { clearOfflineData } from './offline';
 import { getSession, setSession, subscribeSession } from './session';
 import type { AuthChallenge, Session, User } from './types';
 
@@ -98,6 +99,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setSession(null);
       qc.clear();
+      // Vie privée : les missions en cache et la file hors-ligne
+      // appartiennent au compte — on les purge à la déconnexion.
+      await clearOfflineData().catch(() => {});
     }
   }, [qc]);
 

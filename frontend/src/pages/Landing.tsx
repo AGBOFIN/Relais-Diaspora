@@ -48,7 +48,7 @@ export default function Landing() {
           </p>
         </section>
 
-        <ul className="flex flex-col gap-3">
+        <ul className="stagger flex flex-col gap-3">
           {steps.map((s) => (
             <li key={s.title}>
               <Card className="flex items-start gap-4">
@@ -77,7 +77,8 @@ export default function Landing() {
             </Button>
           </Link>
           <p className="text-center text-xs text-gris">
-            Démonstration — aucun paiement réel, aucune donnée réelle.
+            Environnement de démonstration — les paiements sont simulés, aucune donnée bancaire
+            réelle n'est manipulée.
           </p>
         </div>
       </main>

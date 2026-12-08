@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Layout, type NavItem } from './components/ui/Layout';
 import { InstallBanner } from './components/ui/InstallBanner';
+import { IosInstallHint } from './components/ui/IosInstallHint';
 import { SkeletonList } from './components/ui/Skeleton';
 import { useAuth } from './lib/auth';
 import { flushOfflineQueue, useNotifications } from './lib/hooks';
 import { getEcho, leaveAllChannels, realtimeEnabled } from './lib/realtime';
 import { useUserRealtime } from './lib/useRealtime';
-import { getToken } from './lib/session';
+import { getSession, getToken } from './lib/session';
 import { useToast } from './components/ui/Toast';
 import {
   IconBell,
@@ -65,6 +66,8 @@ function RedirectByRole() {
   return <Navigate to="/gestion" replace />;
 }
 
+// Pas d'onglet « Messages » : la messagerie vit dans le détail de chaque
+// mission (chat intégré), il n'existe pas de page /messages dédiée.
 const clientNav: NavItem[] = [
   {
     to: '/missions',
@@ -75,8 +78,9 @@ const clientNav: NavItem[] = [
   {
     to: '/missions/nouvelle',
     label: 'Demande',
-    icon: <IconPlus className="h-5 w-5" />,
+    icon: <IconPlus className="h-6 w-6" />,
     end: true,
+    primary: true,
   },
   {
     to: '/notifications',
@@ -212,14 +216,28 @@ function AppRoutes() {
 }
 
 export default function App() {
-  // Retour réseau : rejoue la file hors connexion.
+  const navigate = useNavigate();
+  // Perte de réseau : la page dédiée /hors-ligne (missions en cache +
+  // file d'attente) remplace les écrans d'erreur. Au retour réseau, on
+  // rejoue la file puis on ramène l'utilisateur dans l'app.
   useEffect(() => {
-    async function onOnline() {
-      await flushOfflineQueue().catch(() => {});
+    function onOffline() {
+      if (window.location.pathname !== '/hors-ligne') navigate('/hors-ligne');
     }
+    function onOnline() {
+      void flushOfflineQueue().catch(() => {});
+      if (window.location.pathname === '/hors-ligne') {
+        navigate(getSession() ? '/app' : '/', { replace: true });
+      }
+    }
+    if (!navigator.onLine) onOffline();
+    window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, []);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [navigate]);
 
   // Temps réel : connexion Echo si configuré (réception uniquement).
   useEffect(() => {
@@ -238,6 +256,7 @@ export default function App() {
     <>
       <AppRoutes />
       <InstallBanner />
+      <IosInstallHint />
     </>
   );
 }

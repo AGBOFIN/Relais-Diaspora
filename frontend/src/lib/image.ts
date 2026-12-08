@@ -5,6 +5,8 @@
 const MAX_DIMENSION = 1600;
 const JPEG_QUALITY = 0.85;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// Avatar : le backend n'accepte que 2 Mo (contrairement aux preuves, 5 Mo).
+export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function isAcceptedImage(file: File): boolean {
@@ -56,4 +58,34 @@ export async function prepareImage(file: File): Promise<File> {
   }
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'preuve';
   return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+}
+
+const AVATAR_SIZE = 512;
+
+// Avatar : recadrage carré centré → 512×512 JPEG (EXIF supprimé par le canvas).
+export async function prepareAvatar(file: File): Promise<File> {
+  if (!isAcceptedImage(file)) {
+    throw new Error('Format accepté : JPEG, PNG ou WebP.');
+  }
+  const img = await loadImage(file);
+  const side = Math.min(img.width, img.height);
+  const sx = Math.round((img.width - side) / 2);
+  const sy = Math.round((img.height - side) / 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = AVATAR_SIZE;
+  canvas.height = AVATAR_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Traitement d’image impossible.');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
+  );
+  if (!blob || blob.size > MAX_AVATAR_BYTES) {
+    throw new Error('Image trop lourde même après compression (max 2 Mo).');
+  }
+  return new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
 }
