@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: ['logo-relais-diaspora.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
         name: 'Relais Diaspora',
         short_name: 'Relais',

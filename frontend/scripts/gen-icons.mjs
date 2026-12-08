@@ -1,17 +1,14 @@
-// Génère les icônes PWA PNG (192, 512, maskable 512) sans dépendance.
-// Logo : disque vert #0B5D4B, point or, arc or, repère blanc.
-import { deflateSync } from 'node:zlib';
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Génère les icônes PWA à partir du logo de marque fourni.
+import { deflateSync, inflateSync } from 'node:zlib';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
+const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const OUT = join(PUBLIC, 'icons');
 mkdirSync(OUT, { recursive: true });
 
-const VERT = [0x0b, 0x5d, 0x4b, 0xff];
-const OR = [0xf2, 0xb1, 0x34, 0xff];
 const CREME = [0xfa, 0xf8, 0xf2, 0xff];
-const TRANSPARENT = [0, 0, 0, 0];
 
 const crcTable = (() => {
   const t = new Uint32Array(256);
@@ -38,35 +35,109 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function render(size, maskable = false) {
-  const scale = size / 48;
+function decodeLogo() {
+  const png = readFileSync(join(PUBLIC, 'logo-relais-diaspora.png'));
+  let offset = 8;
+  let width;
+  let height;
+  const compressed = [];
+
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString('ascii', offset + 4, offset + 8);
+    const data = png.subarray(offset + 8, offset + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[9] !== 6 || data[12] !== 0) {
+        throw new Error('Le logo doit être un PNG non entrelacé en RGBA 8 bits.');
+      }
+    } else if (type === 'IDAT') {
+      compressed.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset += length + 12;
+  }
+
+  if (!width || !height || compressed.length === 0) {
+    throw new Error('Impossible de lire le fichier logo PNG.');
+  }
+
+  const stride = width * 4;
+  const raw = inflateSync(Buffer.concat(compressed));
+  const pixels = Buffer.alloc(height * stride);
+  let sourceOffset = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[sourceOffset++];
+    const rowOffset = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const value = raw[sourceOffset++];
+      const left = x >= 4 ? pixels[rowOffset + x - 4] : 0;
+      const above = y > 0 ? pixels[rowOffset + x - stride] : 0;
+      const upperLeft = y > 0 && x >= 4 ? pixels[rowOffset + x - stride - 4] : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = above;
+      else if (filter === 3) predictor = Math.floor((left + above) / 2);
+      else if (filter === 4) {
+        const base = left + above - upperLeft;
+        const distances = [Math.abs(base - left), Math.abs(base - above), Math.abs(base - upperLeft)];
+        predictor =
+          distances[0] <= distances[1] && distances[0] <= distances[2]
+            ? left
+            : distances[1] <= distances[2]
+              ? above
+              : upperLeft;
+      } else if (filter !== 0) {
+        throw new Error(`Filtre PNG non pris en charge : ${filter}`);
+      }
+      pixels[rowOffset + x] = (value + predictor) & 0xff;
+    }
+  }
+  return { width, height, pixels };
+}
+
+function sample(logo, x, y, channel) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = Math.min(x0 + 1, logo.width - 1);
+  const y1 = Math.min(y0 + 1, logo.height - 1);
+  const fx = x - x0;
+  const fy = y - y0;
+  const top =
+    logo.pixels[(y0 * logo.width + x0) * 4 + channel] * (1 - fx) +
+    logo.pixels[(y0 * logo.width + x1) * 4 + channel] * fx;
+  const bottom =
+    logo.pixels[(y1 * logo.width + x0) * 4 + channel] * (1 - fx) +
+    logo.pixels[(y1 * logo.width + x1) * 4 + channel] * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+
+function render(size, logo, maskable = false) {
+  const logoSize = size * (maskable ? 0.62 : 0.8);
+  const inset = (size - logoSize) / 2;
   const px = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = (x + 0.5) / scale;
-      const v = (y + 0.5) / scale;
       const i = (y * size + x) * 4;
-      let color = TRANSPARENT;
+      px[i] = CREME[0];
+      px[i + 1] = CREME[1];
+      px[i + 2] = CREME[2];
+      px[i + 3] = 0xff;
+      const logoX = (x + 0.5 - inset) / logoSize;
+      const logoY = (y + 0.5 - inset) / logoSize;
+      if (logoX < 0 || logoX >= 1 || logoY < 0 || logoY >= 1) continue;
 
-      if (maskable || Math.hypot(u - 24, v - 24) <= 22) {
-        color = VERT;
-        // point or
-        if (Math.hypot(u - 15, v - 32) <= 4) color = OR;
-        // arc or : rayon ~12, angles 140°→322° (coordonnées écran, y vers le bas)
-        const dx = u - 24;
-        const dy = v - 24;
-        const r = Math.hypot(dx, dy);
-        const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
-        const norm = ((ang % 360) + 360) % 360;
-        if (r >= 10.5 && r <= 13.5 && norm >= 140 && norm <= 322) color = OR;
-        // repère blanc + trou vert (centre ~31,13)
-        if (Math.hypot(u - 31, v - 12.5) <= 4.2) color = CREME;
-        if (Math.hypot(u - 31, v - 12.5) <= 1.9) color = VERT;
+      const sourceX = logoX * logo.width - 0.5;
+      const sourceY = logoY * logo.height - 0.5;
+      const clampedX = Math.max(0, Math.min(logo.width - 1, sourceX));
+      const clampedY = Math.max(0, Math.min(logo.height - 1, sourceY));
+      const alpha = sample(logo, clampedX, clampedY, 3) / 0xff;
+      for (let channel = 0; channel < 3; channel++) {
+        const color = sample(logo, clampedX, clampedY, channel);
+        px[i + channel] = Math.round(color * alpha + CREME[channel] * (1 - alpha));
       }
-      px[i] = color[0];
-      px[i + 1] = color[1];
-      px[i + 2] = color[2];
-      px[i + 3] = color[3];
     }
   }
 
@@ -91,7 +162,8 @@ function render(size, maskable = false) {
   return png;
 }
 
-writeFileSync(join(OUT, 'icon-192.png'), render(192));
-writeFileSync(join(OUT, 'icon-512.png'), render(512));
-writeFileSync(join(OUT, 'icon-maskable-512.png'), render(512, true));
+const logo = decodeLogo();
+writeFileSync(join(OUT, 'icon-192.png'), render(192, logo));
+writeFileSync(join(OUT, 'icon-512.png'), render(512, logo));
+writeFileSync(join(OUT, 'icon-maskable-512.png'), render(512, logo, true));
 console.log('Icônes générées dans', OUT);
