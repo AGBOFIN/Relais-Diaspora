@@ -22,6 +22,7 @@ import type { Role } from './lib/types';
 
 // Découpage par route (lazy loading) pour la performance.
 const Landing = lazy(() => import('./pages/Landing'));
+const Confidentialite = lazy(() => import('./pages/Confidentialite'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const OtpVerify = lazy(() => import('./pages/OtpVerify'));
@@ -148,6 +149,7 @@ function AppRoutes() {
       <Routes>
         {/* Publiques */}
         <Route path="/" element={<Landing />} />
+        <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/connexion" element={<Login />} />
         <Route path="/inscription" element={<Register />} />
         <Route path="/verification" element={<OtpVerify />} />
