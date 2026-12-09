@@ -61,6 +61,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return data as T;
 }
 
+// Extrait les secondes d'attente d'une erreur 429 (Retry-After ou body).
+export function retryAfterSeconds(err: unknown): number | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null;
+  const body = err.body as { retry_after?: number; retryAfter?: number } | undefined;
+  const secs = body?.retry_after ?? body?.retryAfter;
+  return typeof secs === 'number' && secs > 0 ? secs : 60;
+}
+
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }

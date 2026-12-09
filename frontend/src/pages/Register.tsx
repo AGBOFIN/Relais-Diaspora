@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthScaffold } from '../components/ui/AuthScaffold';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
 import { IconClipboardList, IconPackage } from '../components/ui/icons';
-import { ApiError } from '../lib/api';
+import { ApiError, retryAfterSeconds } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { AuthChallenge } from '../lib/types';
 import { OtpStep } from './Login';
@@ -16,6 +16,7 @@ export default function Register() {
   const [form, setForm] = useState({
     pseudonym: '',
     email: '',
+    phone: '',
     password: '',
     password_confirmation: '',
     consent: false,
@@ -25,6 +26,24 @@ export default function Register() {
   const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const strength = (() => {
+    const p = form.password;
+    if (!p) return '';
+    let score = 0;
+    if (p.length >= 8) score++;
+    if (p.length >= 12) score++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) score++;
+    if (/\d/.test(p) || /[^a-zA-Z0-9]/.test(p)) score++;
+    return ['Faible', 'Moyen', 'Bon', 'Fort'][Math.min(score, 3)];
+  })();
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({
@@ -41,6 +60,10 @@ export default function Register() {
       setChallenge(await register(form));
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.status === 429) {
+          setCooldown(retryAfterSeconds(err) ?? 60);
+          setError('Trop de tentatives. Patientez avant de réessayer.');
+        }
         const body = err.body as { errors?: Record<string, string[]> } | undefined;
         if (body?.errors) {
           setErrors(
@@ -161,6 +184,16 @@ export default function Register() {
           error={errors.email}
         />
         <Input
+          label="Téléphone (facultatif)"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={form.phone}
+          onChange={set('phone')}
+          error={errors.phone}
+          placeholder="+228 …"
+        />
+        <Input
           label="Mot de passe"
           type="password"
           required
@@ -169,7 +202,11 @@ export default function Register() {
           value={form.password}
           onChange={set('password')}
           error={errors.password}
-          hint="8 caractères minimum."
+          hint={
+            form.password
+              ? `Robustesse : ${strength}. 8 caractères minimum.`
+              : '8 caractères minimum.'
+          }
         />
         <Input
           label="Confirmer le mot de passe"
@@ -192,8 +229,12 @@ export default function Register() {
             J'accepte que mes données soient utilisées pour faire fonctionner le service (compte,
             missions, paiement séquestré) et soient conservées le temps de la relation
             contractuelle, conformément à la loi togolaise n° 2019-014. Je peux demander leur
-            suppression depuis mon profil. Règle absolue : <strong>aucune coordonnée</strong>{' '}
-            (téléphone, e-mail, réseau social) ne doit être partagée sur la plateforme.
+            suppression depuis mon profil.{" "}
+            <Link to="/confidentialite" className="font-semibold text-vert underline">
+              Politique de confidentialité
+            </Link>
+            . Règle absolue : <strong>aucune coordonnée</strong> (téléphone, e-mail, réseau
+            social) ne sera jamais visible par les autres utilisateurs.
           </span>
         </label>
         {errors.consent && (
@@ -210,8 +251,8 @@ export default function Register() {
           </p>
         )}
 
-        <Button type="submit" size="lg" loading={loading} disabled={!form.consent}>
-          S'inscrire
+        <Button type="submit" size="lg" variant="gold" loading={loading} disabled={!form.consent || cooldown > 0}>
+          {cooldown > 0 ? `Réessayer dans ${cooldown} s` : 'S’inscrire'}
         </Button>
         <p className="text-center text-sm text-gris">
           Déjà inscrit ?{' '}
