@@ -4,6 +4,7 @@
 // se contentent de TanStack Query (refetch au focus + polling léger).
 // Import dynamique : pusher-js/laravel-echo ne pèsent rien au chargement initial.
 import type EchoType from 'laravel-echo';
+import { getToken } from './session';
 
 const appKey = import.meta.env.VITE_REVERB_APP_KEY as string | undefined;
 
@@ -22,15 +23,32 @@ export function getEcho(): Promise<EchoType<'reverb'> | null> {
     ]);
     // pusher-js doit être exposé globalement pour Laravel Echo.
     (window as unknown as { Pusher: typeof Pusher }).Pusher = Pusher;
+    // Sans port explicite : même origine que la page (le WAF route /app → Reverb).
+    const scheme =
+      (import.meta.env.VITE_REVERB_SCHEME as string) ||
+      window.location.protocol.replace(':', '');
+    const secure = scheme === 'https';
+    const port =
+      Number(import.meta.env.VITE_REVERB_PORT) ||
+      Number(window.location.port) ||
+      (secure ? 443 : 80);
     return new Echo({
       broadcaster: 'reverb',
       key: appKey,
       wsHost: (import.meta.env.VITE_REVERB_HOST as string) || window.location.hostname,
-      wsPort: Number(import.meta.env.VITE_REVERB_PORT ?? 443),
-      wssPort: Number(import.meta.env.VITE_REVERB_PORT ?? 443),
-      forceTLS: (import.meta.env.VITE_REVERB_SCHEME as string) !== 'http',
+      wsPort: port,
+      wssPort: port,
+      forceTLS: secure,
       enabledTransports: ['ws', 'wss'],
       authEndpoint: '/api/v1/broadcasting/auth',
+      auth: {
+        headers: (() => {
+          const headers: Record<string, string> = {};
+          const token = getToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+          return headers;
+        })(),
+      },
     });
   })();
   return echoPromise;

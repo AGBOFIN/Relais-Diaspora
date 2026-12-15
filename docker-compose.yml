@@ -43,7 +43,16 @@ services:
       retries: 5
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+        VITE_USE_MSW: "false"
+        VITE_REVERB_APP_KEY: devreverbkey
+        VITE_REVERB_HOST: ""
+        VITE_REVERB_PORT: ""
+        VITE_REVERB_SCHEME: "http"
+
     networks: [app]
     # nginx résout « api » et « reverb » au démarrage : sans ces dépendances,
     # un cold start fait échouer le conteneur (host not found in upstream).
