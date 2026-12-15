@@ -2,6 +2,8 @@
 
 namespace App\Modules\Messaging\Presentation\Http\Controllers;
 
+use App\Events\MessageReceived;
+use App\Modules\Identity\Application\Actions\NotifyUser;
 use App\Modules\Messaging\Application\Actions\ListMessages;
 use App\Modules\Messaging\Application\Actions\PostMessage;
 use App\Modules\Messaging\Presentation\Http\Resources\MessageResource;
@@ -42,6 +44,22 @@ class MessageController
         ]);
 
         $message = $post->execute($request->user(), $mission, $data['body']);
+
+        MessageReceived::dispatch($message);
+
+        // Notifie l'autre participant (jamais l'expéditeur).
+        $recipient = $mission->client_id === $request->user()->id
+            ? $mission->provider
+            : $mission->client;
+        if ($recipient !== null) {
+            app(NotifyUser::class)->execute(
+                $recipient,
+                'message',
+                'Nouveau message',
+                "{$request->user()->pseudonym} vous a écrit sur « {$mission->request?->title} ».",
+                "/missions/{$mission->id}",
+            );
+        }
 
         return response()->json(
             MessageResource::make($message)->resolve($request),

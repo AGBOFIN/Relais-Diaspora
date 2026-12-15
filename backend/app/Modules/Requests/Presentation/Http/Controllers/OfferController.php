@@ -2,6 +2,8 @@
 
 namespace App\Modules\Requests\Presentation\Http\Controllers;
 
+use App\Events\MissionUpdated;
+use App\Modules\Identity\Application\Actions\NotifyUser;
 use App\Modules\Requests\Application\Actions\ChooseOffer;
 use App\Modules\Requests\Application\Actions\SubmitOffer;
 use App\Modules\Requests\Infrastructure\Models\Offer;
@@ -48,6 +50,17 @@ class OfferController
             $request->validated(),
         );
 
+        $client = $serviceRequest->client;
+        if ($client !== null) {
+            app(NotifyUser::class)->execute(
+                $client,
+                'offer',
+                'Nouvelle offre',
+                "{$request->user()->pseudonym} a fait une offre sur « {$serviceRequest->title} ».",
+                "/demandes/{$serviceRequest->id}/offres",
+            );
+        }
+
         return response()->json(
             OfferResource::make($offer->load('provider'))->resolve($request),
             Response::HTTP_CREATED,
@@ -68,6 +81,18 @@ class OfferController
             $serviceRequest,
             $request->validated('offer_id'),
         );
+
+        MissionUpdated::dispatch($mission->fresh());
+        $provider = $mission->provider;
+        if ($provider !== null) {
+            app(NotifyUser::class)->execute(
+                $provider,
+                'mission',
+                'Offre acceptée',
+                "Votre offre sur « {$serviceRequest->title} » a été retenue — mission attribuée.",
+                "/missions/{$mission->id}",
+            );
+        }
 
         return response()->json(
             MissionResource::make($mission)->resolve($request),

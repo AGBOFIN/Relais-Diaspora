@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Presentation\Http\Controllers;
 
+use App\Modules\Identity\Application\Actions\NotifyUser;
 use App\Modules\Identity\Application\Actions\ValidateProviderProfile;
 use App\Modules\Identity\Domain\Enums\ProviderProfileStatus;
 use App\Modules\Identity\Infrastructure\Models\ProviderProfile;
@@ -46,6 +47,21 @@ class ManagerProviderProfileController
             ProviderProfileStatus::from($validated['decision']),
             $validated['motive'] ?? null,
         );
+
+        // Le candidat est informé de la décision.
+        $owner = $profile->user;
+        if ($owner !== null) {
+            $accepted = $validated['decision'] === 'validated';
+            app(NotifyUser::class)->execute(
+                $owner,
+                'provider',
+                $accepted ? 'Profil intervenant validé' : 'Profil intervenant refusé',
+                $accepted
+                    ? 'Votre dossier a été validé — vous pouvez recevoir des missions.'
+                    : 'Votre dossier a été refusé' . (isset($validated['motive']) ? " : {$validated['motive']}" : '.'),
+                '/intervenant',
+            );
+        }
 
         // Réponse exacte du mock : { "message": "Décision enregistrée." }
         return response()->json(['message' => 'Décision enregistrée.']);

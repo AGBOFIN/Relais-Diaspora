@@ -12,4 +12,5 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'role:manager,admin'])->group(function () {
     Route::get('/manager/alerts', [ManagerAlertController::class, 'index']);
+    Route::patch('/manager/alerts/{alert}', [ManagerAlertController::class, 'update']);
 });

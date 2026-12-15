@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $kind
  * @property int $score
  * @property string $decision
+ * @property string|null $body
  * @property string $status
  * @property Carbon $created_at
  * @property-read User $user
@@ -30,7 +31,7 @@ class Alert extends Model
     use HasUuids;
 
     protected $fillable = [
-        'user_id', 'mission_id', 'kind', 'score', 'decision', 'status',
+        'user_id', 'mission_id', 'kind', 'score', 'decision', 'status', 'body',
     ];
 
     protected function casts(): array

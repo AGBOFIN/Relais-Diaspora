@@ -2,6 +2,8 @@
 
 namespace App\Modules\Payment\Presentation\Http\Controllers;
 
+use App\Events\PaymentUpdated;
+use App\Modules\Identity\Application\Actions\NotifyUser;
 use App\Modules\Payment\Application\Actions\ConfirmPayment;
 use App\Modules\Payment\Application\Actions\InitiatePayment;
 use App\Modules\Payment\Application\Actions\OpenDispute;
@@ -69,6 +71,9 @@ class PaymentController
 
         $updated = $confirm->execute($request->user(), $payment, $request->validated('otp'));
 
+        PaymentUpdated::dispatch($updated->fresh());
+        $this->notifyCounterparty($updated, $request->user()->id, 'payment', 'Paiement mis à jour');
+
         return response()->json(
             PaymentResource::make($updated)->resolve($request),
         );
@@ -80,6 +85,9 @@ class PaymentController
         Gate::authorize('dispute', $payment);
 
         $open->execute($request->user(), $payment, $request->validated('reason'));
+
+        PaymentUpdated::dispatch($payment->fresh());
+        $this->notifyCounterparty($payment, $request->user()->id, 'payment', 'Litige ouvert');
 
         return response()->json(['message' => 'Litige ouvert.'], 201);
     }
@@ -97,5 +105,22 @@ class PaymentController
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="recu-'.$payment->reference.'.pdf"',
         ]);
+    }
+
+    /** Notifie l'autre participant de la mission (client ↔ intervenant). */
+    private function notifyCounterparty(Payment $payment, string $actorId, string $type, string $title): void
+    {
+        $mission = $payment->mission;
+        $recipient = $mission->client_id === $actorId ? $mission->provider : $mission->client;
+        if ($recipient === null) {
+            return;
+        }
+        app(NotifyUser::class)->execute(
+            $recipient,
+            $type,
+            $title,
+            "« {$mission->request?->title} » : {$payment->state->value}.",
+            "/missions/{$mission->id}",
+        );
     }
 }

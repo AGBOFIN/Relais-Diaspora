@@ -24,6 +24,7 @@ class AlertResource extends JsonResource
             'kind' => $this->kind,
             'score' => $this->score,
             'decision' => $this->decision,
+            'body' => $this->body,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
         ];

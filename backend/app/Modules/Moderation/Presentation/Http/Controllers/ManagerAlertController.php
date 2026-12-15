@@ -25,4 +25,22 @@ class ManagerAlertController
             'data' => AlertResource::collection($alerts)->resolve($request),
         ]);
     }
+
+    /**
+     * PATCH /manager/alerts/{alert} → Alert
+     * Marque l'alerte comme traitée (`handled`) — corps optionnel
+     * `{ status: 'handled' }`, `open` ré-ouvre.
+     */
+    public function update(HttpRequest $request, Alert $alert): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['sometimes', 'string', 'in:open,handled'],
+        ]);
+
+        $alert->forceFill(['status' => $data['status'] ?? 'handled'])->save();
+
+        return response()->json(
+            AlertResource::make($alert->fresh('user'))->resolve($request),
+        );
+    }
 }

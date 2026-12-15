@@ -3,7 +3,9 @@
 use App\Modules\Identity\Presentation\Http\Controllers\AuthController;
 use App\Modules\Identity\Presentation\Http\Controllers\AvatarController;
 use App\Modules\Identity\Presentation\Http\Controllers\ManagerProviderProfileController;
+use App\Modules\Identity\Presentation\Http\Controllers\ManagerSupervisionController;
 use App\Modules\Identity\Presentation\Http\Controllers\ManagerUserController;
+use App\Modules\Identity\Presentation\Http\Controllers\NotificationController;
 use App\Modules\Identity\Presentation\Http\Controllers\ProviderProfileController;
 use App\Modules\Identity\Presentation\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
@@ -53,15 +55,22 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Abonnement Web Push (endpoint + clés navigateur).
     Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store']);
+
+    // Notifications personnellement adressées (cloche + badge).
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
 });
 
-// --- Back-office : validation des intervenants (manager ou admin) ---
+// --- Back-office : validation des intervenants + supervision (manager ou admin) ---
 Route::middleware(['auth:sanctum', 'role:manager,admin'])->group(function () {
     Route::get('/manager/providers', [ManagerProviderProfileController::class, 'index']);
     Route::post('/manager/providers/{profile}/validate', [ManagerProviderProfileController::class, 'validate']);
+    Route::get('/manager/supervision', [ManagerSupervisionController::class, 'index']);
 });
 
 // --- Back-office : gestion des rôles (administrateur uniquement) ---
 Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/manager/users', [ManagerUserController::class, 'index']);
+    Route::patch('/manager/users/{user}/status', [ManagerUserController::class, 'updateStatus']);
 });

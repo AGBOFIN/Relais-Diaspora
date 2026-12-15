@@ -2,6 +2,8 @@
 
 namespace App\Modules\Requests\Presentation\Http\Controllers;
 
+use App\Events\MissionUpdated;
+use App\Modules\Identity\Application\Actions\NotifyUser;
 use App\Modules\Requests\Application\Actions\DeclareStep;
 use App\Modules\Requests\Application\Actions\DepositProof;
 use App\Modules\Requests\Infrastructure\Models\Mission;
@@ -31,6 +33,18 @@ class MissionStepController
             $request->file('file'),
         );
 
+        MissionUpdated::dispatch($mission->fresh());
+        $client = $mission->client;
+        if ($client !== null) {
+            app(NotifyUser::class)->execute(
+                $client,
+                'step',
+                'Nouvelle étape',
+                "« {$mission->request?->title} » : {$step->kind->value}.",
+                "/missions/{$mission->id}",
+            );
+        }
+
         return response()->json(
             MissionStepResource::make($step)->resolve($request),
             201,
@@ -47,6 +61,18 @@ class MissionStepController
             $request->file('file'),
             $request->validated('note'),
         );
+
+        MissionUpdated::dispatch($mission->fresh());
+        $client = $mission->client;
+        if ($client !== null) {
+            app(NotifyUser::class)->execute(
+                $client,
+                'step',
+                'Preuve déposée',
+                "« {$mission->request?->title} » : l'intervenant a déposé une preuve.",
+                "/missions/{$mission->id}",
+            );
+        }
 
         return response()->json(
             ProofResource::make($proof)->resolve($request),

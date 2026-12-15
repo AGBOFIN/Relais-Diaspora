@@ -47,4 +47,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/missions/{mission}/delivery-code/verify', [DeliveryCodeController::class, 'verify']);
     Route::post('/missions/{mission}/call-token', [CallController::class, 'store']);
     Route::post('/missions/{mission}/review', [ReviewController::class, 'store']);
+    // Annulation client (avant mise en route) et signalement (participants).
+    Route::post('/missions/{mission}/cancel', [MissionController::class, 'cancel']);
+    Route::post('/missions/{mission}/report', [MissionController::class, 'report']);
 });

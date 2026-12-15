@@ -74,4 +74,16 @@ class MissionPolicy
     {
         return $this->isClient($user, $mission) || $this->isProvider($user, $mission);
     }
+
+    /** Annuler la mission : client uniquement (l'intervenant passe par les étapes). */
+    public function cancel(User $user, Mission $mission): bool
+    {
+        return $this->isClient($user, $mission);
+    }
+
+    /** Signaler une mission : les deux participants. */
+    public function report(User $user, Mission $mission): bool
+    {
+        return $this->isClient($user, $mission) || $this->isProvider($user, $mission);
+    }
 }
