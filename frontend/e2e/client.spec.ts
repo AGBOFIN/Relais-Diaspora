@@ -36,7 +36,8 @@ test.describe('Parcours client', () => {
     // Politique affichée avant le premier message
     await expect(page.getByText(/coordonnées.*interdites/i)).toBeVisible();
 
-    // Envoyer un message avec un numéro
+    // Règle « aucun contact échangé » : acceptation obligatoire avant le 1er message
+    await page.getByText(/J'ai lu et j'accepte la règle/i).click();
     await page.getByLabel('Votre message').fill('Mon numéro : +228 90 12 34 56');
     await page.getByRole('button', { name: 'Envoyer' }).click();
 

@@ -1,6 +1,6 @@
 // Client HTTP minimal : Bearer depuis la session en mémoire,
 // Idempotency-Key pour les mutations à effet unique, erreurs typées.
-import { getToken } from './session';
+import { getToken, setSession } from './session';
 
 export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '') + '/api/v1';
 
@@ -55,6 +55,17 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const data: unknown = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
+    // Jeton expiré/révoqué en cours de session : purge + retour connexion.
+    // Les appels /auth/* (login, OTP…) gardent leur 401 pour l'écran.
+    if (response.status === 401 && token && !path.startsWith('/auth/')) {
+      setSession(null);
+      if (
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/connexion')
+      ) {
+        window.location.assign('/connexion');
+      }
+    }
     const message = (data as { message?: string } | null)?.message ?? `Erreur ${response.status}`;
     throw new ApiError(response.status, message, data);
   }

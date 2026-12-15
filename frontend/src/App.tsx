@@ -33,6 +33,7 @@ const NewRequest = lazy(() => import('./pages/NewRequest'));
 const RequestOffers = lazy(() => import('./pages/RequestOffers'));
 const RequestsMarket = lazy(() => import('./pages/RequestsMarket'));
 const ProviderHome = lazy(() => import('./pages/ProviderHome'));
+const WelcomeClient = lazy(() => import('./pages/WelcomeClient'));
 const Backoffice = lazy(() => import('./pages/Backoffice'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -152,6 +153,8 @@ function AppRoutes() {
         <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/connexion" element={<Login />} />
         <Route path="/inscription" element={<Register />} />
+        <Route path="/login" element={<Navigate to="/connexion" replace />} />
+        <Route path="/register" element={<Navigate to="/inscription" replace />} />
         <Route path="/verification" element={<OtpVerify />} />
         <Route path="/hors-ligne" element={<Offline />} />
         <Route path="/dev/ui-kit" element={<UiKit />} />
@@ -189,6 +192,14 @@ function AppRoutes() {
             element={
               <RequireAuth roles={['client', 'provider']}>
                 <RequestOffers />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/bienvenue"
+            element={
+              <RequireAuth roles={['client']}>
+                <WelcomeClient />
               </RequireAuth>
             }
           />

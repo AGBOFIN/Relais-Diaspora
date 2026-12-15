@@ -133,6 +133,14 @@ export default function MissionDetail() {
   const sendMessage = useSendMessage(id ?? '');
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState('');
+  const rulesKey = `rd-chat-rules-${id}`;
+  const [rulesAccepted, setRulesAccepted] = useState(
+    () => sessionStorage.getItem(rulesKey) === '1',
+  );
+  function acceptRules() {
+    sessionStorage.setItem(rulesKey, '1');
+    setRulesAccepted(true);
+  }
 
   const isClient = mission?.my_role === 'client';
   const isProvider = mission?.my_role === 'provider';
@@ -721,6 +729,23 @@ export default function MissionDetail() {
           (téléphone, e-mail, réseaux) sont interdites sur la plateforme. Les messages concernés
           sont bloqués automatiquement.
         </p>
+        {!rulesAccepted ? (
+          <label className="mb-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-ligne bg-creme px-3 py-2.5 text-sm text-encre">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 accent-[#0B5D4B]"
+              onChange={(e) => e.target.checked && acceptRules()}
+            />
+            <span>
+              J'ai lu et j'accepte la règle : <strong>aucune coordonnée</strong> ne sera
+              échangée via cette discussion.
+            </span>
+          </label>
+        ) : (
+          <p className="mb-3 text-xs font-semibold text-vert">
+            ✓ Règle « aucun contact échangé » acceptée pour cette mission.
+          </p>
+        )}
         <ul
           aria-live="polite"
           aria-label="Messages"
@@ -761,11 +786,16 @@ export default function MissionDetail() {
             hideLabel
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Écrire un message…"
+            placeholder={rulesAccepted ? 'Écrire un message…' : 'Acceptez la règle pour écrire…'}
             maxLength={2000}
+            disabled={!rulesAccepted}
             className="flex-1"
           />
-          <Button type="submit" loading={sendMessage.isPending} disabled={!draft.trim()}>
+          <Button
+            type="submit"
+            loading={sendMessage.isPending}
+            disabled={!draft.trim() || !rulesAccepted}
+          >
             Envoyer
           </Button>
         </form>
@@ -834,6 +864,7 @@ function StepForm({
           { value: 'on_the_way', label: 'En route' },
           { value: 'delivered', label: 'Livrée' },
           { value: 'confirmed', label: 'Confirmée' },
+          { value: 'cancelled', label: 'Annulée' },
         ]}
       />
       <Input label="Note (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} />

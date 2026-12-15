@@ -92,3 +92,22 @@ il sert l'API sous `/api/` et Reverb sous `/app` (voir `frontend/nginx.conf`).
 - Playwright (`e2e/`) : parcours complet mission (étapes → code de remise →
   versement OTP → réception OTP → avis), message avec coordonnées bloqué,
   appel vidéo, gardes de route, specs mobiles + desktop.
+
+### Tests contre la pile réelle (sans mock)
+
+`e2e/reel-stack.spec.ts` s'exécute contre la pile Docker Compose (WAF + API +
+frontend buildé), projets `reel-chromium` (Pixel 7) et `reel-webkit`
+(iPhone 14) : mauvais mot de passe, inscription client + OTP
+(`attempts_left`), accueil `/bienvenue`, inscription intervenant + dépôt de
+pièce fictive (PNG valide, PDF et fichier trop gros rejetés avec message),
+débordement horizontal et erreurs console.
+
+```bash
+docker compose up -d
+# frontend buildé servi sur :18081 (voir .audit/nginx-spa.conf)
+PW_REAL_API=1 PW_BASE_URL=http://localhost:18081 npm run test:e2e:reel
+# PowerShell : $env:PW_REAL_API='1'; $env:PW_BASE_URL='http://localhost:18081'; npm run test:e2e:reel
+```
+
+Sans `PW_REAL_API=1`, ces tests sont ignorés : `npm run test:e2e` reste la
+suite MSW habituelle.

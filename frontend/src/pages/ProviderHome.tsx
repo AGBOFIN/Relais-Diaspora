@@ -80,23 +80,37 @@ export default function ProviderHome() {
           <p className="text-sm text-gris">Aucun profil intervenant déclaré.</p>
         )}
         {profile && (
-          <div className="flex items-center gap-3">
-            <Tag
-              tone={
-                profile.status === 'validated'
-                  ? 'vert'
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Tag
+                tone={
+                  profile.status === 'validated'
+                    ? 'vert'
+                    : profile.status === 'rejected'
+                      ? 'rouge'
+                      : 'or'
+                }
+              >
+                {profile.status === 'validated'
+                  ? 'Validé'
                   : profile.status === 'rejected'
-                    ? 'rouge'
-                    : 'or'
-              }
-            >
-              {profile.status === 'validated'
-                ? 'Validé'
-                : profile.status === 'rejected'
-                  ? 'Rejeté'
-                  : 'En attente de validation'}
-            </Tag>
-            <span className="text-sm text-gris capitalize">{profile.kind}</span>
+                    ? 'Rejeté'
+                    : 'En attente de validation'}
+              </Tag>
+              <span className="text-sm text-gris capitalize">{profile.kind}</span>
+            </div>
+            {profile.status === 'pending' && <ValidationSteps step={1} />}
+            {profile.status === 'validated' && <ValidationSteps step={2} />}
+            {profile.status === 'rejected' && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
+                <p className="text-sm font-semibold text-red-800">
+                  Dossier refusé — vous pouvez le corriger puis redéposer votre pièce fictive ci-dessous.
+                </p>
+                <p className="mt-1 text-sm text-red-700">
+                  Corrigez les informations puis redéposez votre pièce fictive ci-dessous.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </Card>
@@ -178,5 +192,42 @@ export default function ProviderHome() {
         </Card>
       )}
     </div>
+  );
+}
+
+const STEPS = ['Reçu', 'En cours de vérification', 'Validé'] as const;
+
+function ValidationSteps({ step }: { step: number }) {
+  return (
+    <ol className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-0" aria-label="Étapes de validation">
+      {STEPS.map((label, i) => {
+        const done = i < step;
+        const current = i === step;
+        return (
+          <li key={label} className="flex items-center gap-2 sm:flex-1">
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                done
+                  ? 'bg-vert text-white'
+                  : current
+                    ? 'bg-or text-encre'
+                    : 'bg-ligne text-gris'
+              }`}
+              aria-current={current ? 'step' : undefined}
+            >
+              {done ? '✓' : i + 1}
+            </span>
+            <span
+              className={`text-sm ${current ? 'font-semibold text-encre' : done ? 'text-gris' : 'text-gris-clair'}`}
+            >
+              {label}
+            </span>
+            {i < STEPS.length - 1 && (
+              <span className="mx-2 hidden h-px flex-1 bg-ligne sm:block" aria-hidden />
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

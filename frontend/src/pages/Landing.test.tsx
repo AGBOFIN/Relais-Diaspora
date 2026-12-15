@@ -31,30 +31,32 @@ function renderLanding() {
 }
 
 describe('Landing', () => {
-  it('affiche le titre et les accès principaux', () => {
+  // timeout allongé : le rendu complet de la landing est coûteux et la
+  // machine de dev est lente — sous charge parallèle le défaut de 5 s
+  // expire avant la fin des assertions (instable, pas faux négatif).
+  it('affiche le titre et les accès principaux', { timeout: 20000 }, () => {
     renderLanding();
-    expect(
-      screen.getByRole('heading', { level: 1, name: /Gérez vos missions au pays/i }),
-    ).toBeInTheDocument();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1).toHaveTextContent(/Gérez vos missions au pays/i);
     expect(screen.getAllByRole('link', { name: /Créer un compte/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Se connecter/i }).length).toBeGreaterThan(0);
   });
 
-  it('les boutons mènent aux routes de connexion et d’inscription', () => {
+  it('les boutons mènent aux routes de connexion et d’inscription', { timeout: 20000 }, () => {
     renderLanding();
     const links = screen.getAllByRole('link');
     expect(links.some((l) => l.getAttribute('href') === '/connexion')).toBe(true);
     expect(links.some((l) => l.getAttribute('href') === '/inscription')).toBe(true);
   });
 
-  it('présente les sections clés et le bandeau pédagogique', () => {
+  it('présente les sections clés et le bandeau pédagogique', { timeout: 20000 }, () => {
     renderLanding();
     expect(screen.getByText(/Personnages fictifs/i)).toBeInTheDocument();
     expect(screen.getByText(/paiement simulé, aucun argent réel/i)).toBeInTheDocument();
     expect(screen.getByText(/Prêt à confier votre première mission/i)).toBeInTheDocument();
   });
 
-  it('n’affiche pas de fausse statistique ni témoignage', () => {
+  it('n’affiche pas de fausse statistique ni témoignage', { timeout: 20000 }, () => {
     renderLanding();
     expect(screen.queryByText(/%|avis|note|témoignage/i)).not.toBeInTheDocument();
   });

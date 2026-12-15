@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "test:lighthouse": "node scripts/lighthouse-a11y.mjs",
     "api:types": "openapi-typescript ../openapi.yaml -o src/api/schema.d.ts",
-    "msw:init": "msw init public/ --save"
+    "msw:init": "msw init public/ --save",
+    "test:e2e:reel": "playwright test e2e/reel-stack.spec.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.90.5",

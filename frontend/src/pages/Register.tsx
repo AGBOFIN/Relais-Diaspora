@@ -38,8 +38,8 @@ export default function Register() {
     const p = form.password;
     if (!p) return '';
     let score = 0;
-    if (p.length >= 8) score++;
-    if (p.length >= 12) score++;
+    if (p.length >= 10) score++;
+    if (p.length >= 14) score++;
     if (/[a-z]/.test(p) && /[A-Z]/.test(p)) score++;
     if (/\d/.test(p) || /[^a-zA-Z0-9]/.test(p)) score++;
     return ['Faible', 'Moyen', 'Bon', 'Fort'][Math.min(score, 3)];
@@ -84,7 +84,8 @@ export default function Register() {
     setLoading(true);
     try {
       const session = await verifyOtp(challenge.challenge_id, code);
-      navigate(session.user.role === 'client' ? '/missions' : '/demandes');
+      const isClient = session.user.role === 'client';
+      navigate(isClient ? '/bienvenue' : '/intervenant');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Vérification impossible.');
     } finally {
@@ -197,15 +198,15 @@ export default function Register() {
           label="Mot de passe"
           type="password"
           required
-          minLength={8}
+          minLength={10}
           autoComplete="new-password"
           value={form.password}
           onChange={set('password')}
           error={errors.password}
           hint={
             form.password
-              ? `Robustesse : ${strength}. 8 caractères minimum.`
-              : '8 caractères minimum.'
+              ? `Robustesse : ${strength}. 10 caractères minimum.`
+              : '10 caractères minimum.'
           }
         />
         <Input

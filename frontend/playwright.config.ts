@@ -17,8 +17,20 @@ export default defineConfig({
     contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: 'reel-stack.spec.ts' },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: 'reel-stack.spec.ts' },
+    // Parcours contre la vraie pile Docker (pas de mock) :
+    // PW_REAL_API=1 PW_BASE_URL=http://localhost:18081 npm run test:e2e:reel
+    {
+      name: 'reel-chromium',
+      use: { ...devices['Pixel 7'] },
+      testMatch: 'reel-stack.spec.ts',
+    },
+    {
+      name: 'reel-webkit',
+      use: { ...devices['iPhone 14'] },
+      testMatch: 'reel-stack.spec.ts',
+    },
   ],
   webServer: process.env.PW_BASE_URL
     ? undefined

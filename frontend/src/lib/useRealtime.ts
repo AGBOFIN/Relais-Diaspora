@@ -61,7 +61,7 @@ export function useUserRealtime(
     void getEcho().then((echo) => {
       if (!echo || cancelled) return;
       channel = echo
-        .private(`user.${userId}`)
+        .private(`App.Models.User.${userId}`)
         .listen('.NotificationCreated', (event: { notification?: AppNotification }) => {
           void qc.invalidateQueries({ queryKey: ['notifications'] });
           const n = event?.notification;
